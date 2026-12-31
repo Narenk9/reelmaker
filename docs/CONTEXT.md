@@ -12,7 +12,7 @@ Use these terms exactly in code, docs, prompts and UI copy. If a term changes, u
 | **Scene** | A continuous segment within a video, found by scene detection. |
 | **Media analysis** | Per media item: *local* (blur, shake, exposure, scenes, faces, embeddings) + *AI* (people, place, activity, emotion, moment score, best segments with timestamps). Cached by checksum within the project. |
 | **Moment** | A candidate piece for the reel: a whole photo, or a video sub-segment `[in, out]` with a score and tags. |
-| **Moment preference** | A user's must-include or exclude choice for a moment, made in the director's notes. The solver must respect it. |
+| **Moment preference** | A user's choice for a moment, made in the director's notes: *favourite* (must-include), *skip* (exclude) or *keep sound*. Moments without one stay candidates. The solver must respect it. |
 | **Moment score** | 0–1 estimate of how memorable or engaging a moment is (AI + heuristics). |
 | **Face cluster / Person** | A group of face detections believed to be the same person within a project. It is labelled "Person A" until the user names it ("Priya"), and it can be marked **featured**. Never shared across projects. |
 | **Place** | A human-readable location ("Baga Beach, Goa") from GPS (server-side reverse geocoding) or AI inference. |
@@ -21,8 +21,8 @@ Use these terms exactly in code, docs, prompts and UI copy. If a term changes, u
 | **Brief** | The user's creative direction: mood, story style, featured people, pacing, free text. |
 | **Director's notes** | The optional review step after analysis: people to name/feature, places, best moments, proposed story plan. |
 | **Audio source** | The song for the reel: `library` / `upload` / `platform_sync`. Always a real file used for analysis. |
-| **Music analysis** | BPM, beats, downbeats, sections (intro/verse/chorus/…), energy curve, candidate 60s windows. Cached by audio checksum. |
-| **Music window** | The chosen 60s span of the song that the reel uses (e.g. 0:42–1:42). |
+| **Music analysis** | BPM, beats, downbeats, sections (intro/verse/chorus/…), energy curve, up to 5 candidate 60s windows, best first. Cached by audio checksum. |
+| **Music window** | The chosen 60s span of the song that the reel uses (e.g. 0:42–1:42). Always one continuous span. Preselected automatically; the user can change it before or after the first cut. |
 | **Story plan** | The AI director's typed plan: acts, act order and share, moment priorities per act, featured people, look, transition policy, title/captions. |
 | **Act** | A named story section ("Arrival", "Beach", "Sunset finale"), aligned to music sections by the engine. |
 | **Edit engine / solver** | Deterministic code that turns story plan + analyses + music analysis (+ pins) into an EDL. |

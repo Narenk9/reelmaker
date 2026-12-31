@@ -4,7 +4,7 @@
 1. **Sign in:** "Continue with Google" (primary) · "Email me a link" (fallback). Not invited → "Ask the owner for an invite".
 2. **Projects:** list with status chips, a "New reel" button, and remaining quota ("2 of 3 reels left this month").
 3. **Add media:** three tiles: *From this device* · *Google Drive* · *Google Photos* (the last two behind feature flags until M5). Progress per file, resumable, "you can leave this page" note. Consent checkbox the first time: "I have permission to use photos and videos of people in them."
-4. **Song:** library grid with mood filters, 15s previews (default). Tabs: *My own file* · *I'll add a song in Instagram/YouTube* (upload for timing only, plus the song title). Short licensing explainer.
+4. **Song:** library grid with mood filters, 15s previews (default). Tabs: *My own file* · *I'll add a song in Instagram/YouTube* (upload for timing only, plus the song title). Short licensing explainer. Once the song is analysed, a **section picker** ([ADR-0024](adr/0024-choose-song-section-first.md)): waveform with the best 60s highlighted, play, drag (snaps to a downbeat), up to 5 suggested sections, and *Start from the beginning*. Skippable: the best section is preselected.
 5. **Brief** (one screen, all optional, smart defaults):
    - Mood: Cinematic · Fun & energetic · Nostalgic · Chill · Romantic · free text
    - Story style: Chronological journey · Highlights first · People-focused · Places-focused · free text
@@ -13,8 +13,9 @@
    - Anything else? (free text, e.g. "Priya's birthday trip")
 6. **Analysing:** a live feed with real progress ("Found 4 people · 3 places · 212 moments… best so far: sunset at Baga"). Safe to leave; email or notification when ready.
 7. **Director's notes** (optional, skippable):
+   - **Review moments** first ([ADR-0025](adr/0025-review-suggested-moments.md)): one short clip at a time, best first, with its original sound. Kept by default; tap *Favourite*, *Skip* or *Keep sound*. Starts with 20, then "Show more". Undo, and stop at any point.
    - People row: face thumbnails → tap to name and ⭐ feature.
-   - Places list. Best moments carousel (tap to must-include / exclude).
+   - Places list.
    - Proposed story plan as act cards (drag to reorder, rename).
    - "Make my reel" button.
 8. **Editor** (main screen):
