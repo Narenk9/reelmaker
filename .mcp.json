@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "graphify": {
+      "command": "uv",
+      "args": [
+        "tool", "run", "--python", "3.12", "--from", "graphifyy[mcp,sql]==0.9.139",
+        "python", "-m", "graphify.serve", "graphify-out/graph.json"
+      ],
+      "env": { "GRAPHIFY_QUERY_LOG_DISABLE": "1" }
+    }
+  }
+}
