@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "mattpocock": { "source": { "source": "github", "repo": "mattpocock/skills" } },
+    "superpowers-dev": { "source": { "source": "github", "repo": "obra/superpowers" } }
+  },
+  "enabledPlugins": {
+    "mattpocock-skills@mattpocock": true,
+    "superpowers@superpowers-dev": true
+  }
+}

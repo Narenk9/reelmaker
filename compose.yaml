@@ -1,0 +1,19 @@
+# Local app containers. Supabase runs beside them through its own CLI
+# (`supabase start`), which manages its own containers.
+name: reelmaker
+services:
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    ports: ["127.0.0.1:3000:3000"]
+    read_only: true
+    tmpfs: [/tmp, /app/apps/web/.next/cache]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  worker-api:
+    build: { context: services/worker, target: runtime }
+    environment: { AI_PROVIDER: mock }
+    ports: ["127.0.0.1:8000:8000"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

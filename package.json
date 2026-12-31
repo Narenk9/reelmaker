@@ -1,0 +1,8 @@
+{
+  "name": "reelmaker",
+  "private": true,
+  "engines": { "node": "26.x" },
+  "packageManager": "pnpm@12.31.0",
+  "scripts": { "format:check": "prettier --check apps packages" },
+  "devDependencies": { "prettier": "3.10.3" }
+}

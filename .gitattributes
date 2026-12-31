@@ -1,0 +1,5 @@
+* text=auto eol=lf
+packages/schemas/schema/** linguist-generated
+packages/schemas/src/** linguist-generated
+graphify-out/** linguist-generated
+graphify-out/graph.json merge=graphify
