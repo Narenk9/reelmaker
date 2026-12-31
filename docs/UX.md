@@ -1,0 +1,47 @@
+# UX: screens and interactions (mobile-first)
+
+## Screens
+1. **Sign in:** "Continue with Google" (primary) · "Email me a link" (fallback). Not invited → "Ask the owner for an invite".
+2. **Projects:** list with status chips, a "New reel" button, and remaining quota ("2 of 3 reels left this month").
+3. **Add media:** three tiles: *From this device* · *Google Drive* · *Google Photos* (the last two behind feature flags until M5). Progress per file, resumable, "you can leave this page" note. Consent checkbox the first time: "I have permission to use photos and videos of people in them."
+4. **Song:** library grid with mood filters, 15s previews (default). Tabs: *My own file* · *I'll add a song in Instagram/YouTube* (upload for timing only, plus the song title). Short licensing explainer.
+5. **Brief** (one screen, all optional, smart defaults):
+   - Mood: Cinematic · Fun & energetic · Nostalgic · Chill · Romantic · free text
+   - Story style: Chronological journey · Highlights first · People-focused · Places-focused · free text
+   - Feature: (filled in after analysis, in the notes)
+   - Pacing: Follow the music (default) · Calmer · Faster
+   - Anything else? (free text, e.g. "Priya's birthday trip")
+6. **Analysing:** a live feed with real progress ("Found 4 people · 3 places · 212 moments… best so far: sunset at Baga"). Safe to leave; email or notification when ready.
+7. **Director's notes** (optional, skippable):
+   - People row: face thumbnails → tap to name and ⭐ feature.
+   - Places list. Best moments carousel (tap to must-include / exclude).
+   - Proposed story plan as act cards (drag to reorder, rename).
+   - "Make my reel" button.
+8. **Editor** (main screen):
+   - **Player** (9:16) on top. Tapping pauses and selects the slot under the playhead.
+   - **Story strip:** horizontal thumbnails grouped by act chips ("Arrival · Beach · Sunset"). **Drag from the media tray** into a gap to insert. **Long-press** a slot: Remove · Replace · Longer · Shorter · Slow-mo · Keep sound · Pin.
+   - **Chat box:** "Tell me what to change…". Context chip shows the selected slot ("Slot 7 selected"). Suggestion chips: *Faster* · *More of Priya* · *Warmer look* · *Add title*.
+   - **Version bar:** v1 … vN, Undo, **Compare A/B** (side-by-side on desktop, toggle on mobile).
+   - **Look and music** quick sheet: look presets, music window start, transitions (minimal/section/energetic).
+   - 👍/👎 on each version (feeds evaluation).
+9. **Export:** variant info (per music mode), progress, then **Save video** / **Share** (Web Share API), **Download cover**, **Copy credit line**, mode C **start-offset card**, optional **private preview link** (7-day expiry, off by default). Email when ready.
+10. **Settings:** privacy page link, delete project, delete account, retention info ("Originals auto-delete on 7 Jan"). Projects show when editing ends, because old versions can't be edited or re-exported after the media is deleted.
+11. **Admin (owner):** invites (add email / revoke), usage per user, spend vs cap, failed jobs (retry), feature flags, kill switch.
+
+## Interaction rules
+- Every gesture and chat request → typed edit ops → a new version. Never destructive. Undo is always available.
+- An ambiguous request → **one** clarifying question with tappable options.
+- Previews ≤ 20s. Show a skeleton and "re-cutting the beach part…" status.
+- Errors are friendly and specific ("3 files couldn't be read: IMG_2231.MOV (unsupported codec)").
+- Accessibility: contrast ≥ 4.5:1, labelled controls, keyboard support for strip actions on desktop, captions on UI videos.
+
+## Visual vocabulary (v1, [ADR-0013](adr/0013-visual-vocabulary.md))
+| Area | v1 | Later |
+|---|---|---|
+| Cuts/transitions | beat cuts; crossfade, dip-to-white/black, zoom punch, whip pan at section changes, sparingly | match cuts, masks, light leaks |
+| Speed | slow motion on hero moments (≥ 60 fps sources), speed ramps into drops | frame interpolation |
+| Framing | smart 9:16 crop following faces and subject; subtle push-in/pull-out | |
+| Photos | pan-and-zoom towards faces or subject; **2.5D parallax** on hero photos | AI image-to-video hero shots (paid add-on) |
+| Colour | one look per reel (5–6 presets mapped to mood) + exposure/white-balance matching | per-segment grading |
+| Text | optional title card + optional place/date captions (2–3 font styles, OFL) | lyrics, stickers |
+| Audio | music-led; clip audio muted by default; "keep the laugh" ducks clip audio under the music | voice-over |
