@@ -17,7 +17,7 @@ Decision: **Gemini for all roles in v1**, behind a `ModelProvider` adapter, with
 - YuNet (detection) + SFace (embedding) faces, clustered per project.
 - Quality heuristics: Laplacian blur, optical-flow shake, histogram exposure.
 - PySceneDetect.
-- Beat This! + All-In-One (music).
+- Beat This! + our own section finder (music).
 - Depth Anything V2 *Small* for parallax (check the licence of the chosen variant).
 
 ## 2. Adapter
@@ -43,7 +43,7 @@ class ModelProvider(Protocol):
 - Ask for **evidence fields** (e.g. why a moment scores high), which improves calibration and debugging.
 - R2 receives the **editing principles** as a checklist:
   - strongest opener
-  - escalate into the chorus
+  - escalate into the loudest section
   - featured people present in each act
   - variety of shot types
   - resolve at the end

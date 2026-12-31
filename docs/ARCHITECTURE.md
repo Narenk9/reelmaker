@@ -78,7 +78,7 @@ sequenceDiagram
   A->>Q: enqueue ingest(item) per item + analyze_music
   W->>R: read original → write proxy + thumbs (strip EXIF)
   W->>W: local analysis: blur/shake/exposure, scenes, faces (YuNet+SFace), SigLIP2 embeddings
-  W->>W: cluster faces (Person A, B…), reverse-geocode places, music analysis (Beat This!, All-In-One)
+  W->>W: cluster faces (Person A, B…), reverse-geocode places, music analysis (Beat This!, section finder)
   W->>G: batched media understanding (proxies, low fps, cluster labels, place names) → typed MediaAnalysis JSON
   W->>G: director's notes (Flash-Lite)
   W-->>U: Realtime events: progress → notes ready
@@ -117,7 +117,7 @@ reelmaker/
       engine/               # pure: solver, constraints, op application, diffing (no IO)
       media/                # ffmpeg builders, proxies, tonemap, stabilize, crop paths, parallax
       analysis/             # quality heuristics, scenes, faces, embeddings, geocode
-      music/                # beat_this, all-in-one, energy, window selection
+      music/                # beat_this, section finder, energy, window selection
       ai/                   # ModelProvider port, gemini adapter, prompts/, schemas
       sources/              # MediaSource: device(r2), drive, photos
       jobs/                 # queue, dispatcher, handlers, sweeper, retention

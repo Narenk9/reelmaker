@@ -35,7 +35,7 @@ Git/PR mechanics: see [GIT_WORKFLOW.md](GIT_WORKFLOW.md). The AI opens one PR pe
 
 ## 4. Tooling
 - **Web:** Next.js (App Router) + TypeScript strict, Tailwind + shadcn/ui, TanStack Query, dnd-kit, Uppy, Supabase JS, Playwright, ESLint, Prettier. pnpm.
-- **Worker:** Python 3.12, uv, FastAPI (worker-api), Pydantic v2, pytest + hypothesis, ruff, pyright (strict on `domain/` and `engine/`), ffmpeg (static build in the image), OpenCV, PySceneDetect, open_clip/transformers (SigLIP2), beat_this, allin1.
+- **Worker:** Python 3.12, uv, FastAPI (worker-api), Pydantic v2, pytest + hypothesis, ruff, pyright (strict on `domain/` and `engine/`), ffmpeg (static build in the image), OpenCV, PySceneDetect, open_clip/transformers (SigLIP2), beat_this.
 - **Schemas:** Pydantic → JSON Schema → `json-schema-to-typescript` into `packages/schemas`. CI sync check.
 - **Infra:** one multi-stage Dockerfile each for the web app and the worker, bases pinned by digest, `compose.yaml` for local runs ([ADR-0023](adr/0023-isolated-environments.md)). Supabase CLI. GitHub Actions. Makefile tasks.
 

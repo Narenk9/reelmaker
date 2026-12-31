@@ -80,7 +80,7 @@ Direct posting to Instagram/YouTube; aspect ratios other than 9:16; lyrics, stic
 ## 9. Open questions (resolve in M0 spikes)
 - OQ-1: Gemini model IDs, prices and video token rates (3.5 Flash-Lite, 3.8 Flash). Quality on your own trip media.
 - OQ-2: Cloud Run vs Modal: cold start (affects the ≤ 20s refinement target), render time, egress cost.
-- OQ-3: Beat This! + All-In-One accuracy and CPU time on typical songs.
+- OQ-3 (answered in [SP2](spikes/SP2.md)): Beat This! and section accuracy and CPU time on typical songs.
 - OQ-4: YuNet+SFace clustering quality on group photos. Licence check of SFace training data.
 - OQ-5: Smart-crop quality (face/saliency tracking) on landscape clips.
 - OQ-6: Google Drive Picker + Photos Picker API flows in "testing" mode with ≤ 100 users. Token lifetimes.
