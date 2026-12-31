@@ -27,3 +27,14 @@ Beat This! was run without its optional madmom post-processing (`dbn=False`).
 ## Consequences
 - Proposed change to ADR-0007 and MUSIC.md: replace All-In-One with the section finder, and drop section names or let the story model suggest them from the energy curve.
 - The engine should tolerate songs whose bars are unreliable, by falling back to beats.
+
+## Extra: skipping a slow intro
+The owner asked how a reel avoids a slow song start. A first automatic picker scores every downbeat by loudness over the next 60s, a strong opening, and starting on a section change.
+
+| Song | First 10s vs the loud parts | Automatic pick |
+|---|---|---|
+| House remix | 10 dB quieter | 1:27 to 2:27 |
+| Mid-tempo song | 20 dB quieter | 0:25 to 1:25 |
+| Instrumental | 13 dB quieter | 0:52 to 1:52 |
+
+All three picks start on a detected section change. Whether they are the right parts is for the owner to judge by ear.

@@ -15,8 +15,8 @@
 | 0.50 | 89 | 7 | 0 |
 | 0.60 | 116 | 9 | 0 |
 
-- At 0.40 the seven largest groups each looked like one person when checked by eye, across sunglasses, hats and night light.
-- One or two people looked split into a main group and a smaller one, mostly from dark or blurred frames. The owner needs to confirm this.
+- At 0.40 the seven largest groups each looked like one person when checked by eye, across sunglasses, hats and night light. The owner then reviewed the groups and found no mixing.
+- One or two people looked split into a main group and a smaller one, mostly from dark or blurred frames.
 - Most of the 72 groups are strangers or blurred faces with 1 to 3 pictures. The product should show only groups of about 5 or more.
 - Cost: about 0.3s of 4-CPU time per sampled frame, including video decoding.
 - One caution: one person has over half of the faces, so this set tests smaller groups less.
