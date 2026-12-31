@@ -1,5 +1,5 @@
 # ADR-0027: Workers run on Modal
-Status: Proposed (2026-12-31)
+Status: Accepted (2027-01-01)
 
 Refines [ADR-0009](0009-stack.md).
 

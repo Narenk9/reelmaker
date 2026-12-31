@@ -1,6 +1,6 @@
 # SP5 findings: worker hosting (2026-12-31)
 
-**Outcome: both hosts meet the speed targets. Modal is recommended because it costs less and includes more. The owner decides (proposed [ADR-0027](../adr/0027-workers-on-modal.md)).**
+**Outcome: both hosts meet the speed targets. Workers run on Modal, because it costs less and includes more ([ADR-0027](../adr/0027-workers-on-modal.md)).**
 
 ## Test
 The same container and the same generated clips on both hosts, with 4 physical cores (8 vCPU) and 8 GiB of memory. No personal media was used. Cloud Run ran in `us-central1`. Modal chose its own region. Times are seen from the owner's laptop in India.

@@ -50,14 +50,14 @@ flowchart LR
   UI --> AUTH
 ```
 
-### Worker hosting (decided by M0 spike, [ADR-0009](adr/0009-stack.md))
-- **Option 1, GCP:** `worker-api` as a **Cloud Run service** (request-driven, scale to zero, timeout up to 60 min) for interactive work. `worker-batch` as **Cloud Run Jobs** for heavy batch work. Risk: cold starts against the ≤ 20s refinement target; GCP→R2 egress fees.
-- **Option 2, Modal:** the same image as Modal functions (fast cold starts, $30/month free credit, explicit spend limit). Egress is likely cheaper *(verify)*.
-- The spike measures cold start, render time per reel and egress cost, then picks one. The code is the same container either way.
+### Worker hosting: Modal ([ADR-0027](adr/0027-workers-on-modal.md))
+- `worker-api` (interactive) and `worker-batch` (heavy work) run on **Modal** from the same container image, and scale to zero.
+- [SP5](spikes/SP5.md) measured both hosts: equal speed, but Modal costs less and includes $30 of compute and 1 TiB of outgoing data a month.
+- Hosting code stays in a thin layer, so the image can move to Cloud Run if needed.
 
 ### Job dispatch
 - The `jobs` table in Postgres is the queue (`SELECT … FOR UPDATE SKIP LOCKED`). Each job has an `idempotency_key`, `attempts`, `run_after` (backoff) and `status`.
-- An API route inserts a job, then **triggers** a worker (Cloud Run Job execution or Modal spawn) if none is draining. Workers drain the queue and exit.
+- An API route inserts a job, then **triggers** a worker (Modal spawn) if none is draining. Workers drain the queue and exit.
 - A **sweeper** (scheduled every 5 min) re-queues stale locks, moves exhausted jobs to `dead_letter`, and triggers retention and cleanup.
 - Progress events go to a `project_events` table → **Supabase Realtime** → UI.
 

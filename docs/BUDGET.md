@@ -6,8 +6,8 @@
 | Web hosting | Vercel Hobby (personal/non-commercial terms; Pro if ever commercial) | 0 |
 | DB + Auth + Realtime + pgvector | **Supabase Pro** ($25) | ~2,200 |
 | Storage | Cloudflare R2: 10 GB free, then ~$0.015/GB-month; **no egress fees** | 0–30 |
-| Workers | Cloud Run (free allowances) or Modal ($30 free credit) | 0 |
-| Data transfer out of GCP (workers → R2) | ~15–30 GB if on GCP. Lower on Modal *(verify)* | 0–300 |
+| Workers | Modal ($30 of compute included each month) | 0 |
+| Data sent out by workers (to R2) | ~15–30 GB. Modal includes 1 TiB a month | 0 |
 | **AI (Gemini paid)** | ~₹25/reel (₹20–40 range) | **600–1,200** |
 | Email (magic links, "ready") | Resend free tier | 0 |
 | Errors | Sentry free | 0 |

@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | R1 | **Edit quality feels generic** | M | H | Director/solver split; editing principles checklist; golden-set eval; 👍/👎 loop; small vocabulary done well |
 | R2 | **Refinement misunderstands requests** | M | H | Typed ops; selected-slot context; `find_media` retrieval; clarifying question; golden refinement tests ≥ 90% |
-| R3 | **Refinement latency > 20s** (cold starts) | M | M | Warm interactive worker (Modal or Cloud Run service); segment cache; spike SP5 decides hosting |
+| R3 | **Refinement latency > 20s** (cold starts) | M | M | Warm interactive worker on Modal; segment cache; wake-ups took 4 to 9s in SP5, measure again in M1 with the real image |
 | R4 | **Budget overrun** | M | H | Monthly AI cap, quotas, kill switch, analysis cache, pre-filter, retention; dev on mocks |
 | R5 | **Gemini price changes / model retirement** | H | M | Model IDs in config; eval harness; avoid 3.1 Flash-Lite; budget headroom |
 | R6 | **Phone media edge cases** (HEIC, HEVC, HDR, variable fps, rotation, huge files) | H | M | Robust ingest with ffprobe; proxies; fixture library of weird files in tests |
