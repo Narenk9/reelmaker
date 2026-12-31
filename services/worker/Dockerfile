@@ -12,6 +12,8 @@ RUN uv sync --locked --no-dev --no-install-project
 
 # `docker build --target check` runs every worker check without a local Python.
 FROM deps AS check
+# pyright runs on Node, which needs libatomic.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 RUN uv sync --locked --no-install-project
 COPY . .
 RUN uv sync --locked \
