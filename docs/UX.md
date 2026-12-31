@@ -13,8 +13,9 @@
    - Anything else? (free text, e.g. "Priya's birthday trip")
 6. **Analysing:** a live feed with real progress ("Found 4 people · 3 places · 212 moments… best so far: sunset at Baga"). Safe to leave; email or notification when ready.
 7. **Director's notes** (optional, skippable):
+   - **Review moments** first ([ADR-0025](adr/0025-review-suggested-moments.md)): one short clip at a time, best first, with its original sound. Kept by default; tap *Favourite*, *Skip* or *Keep sound*. Starts with 20, then "Show more". Undo, and stop at any point.
    - People row: face thumbnails → tap to name and ⭐ feature.
-   - Places list. Best moments carousel (tap to must-include / exclude).
+   - Places list.
    - Proposed story plan as act cards (drag to reorder, rename).
    - "Make my reel" button.
 8. **Editor** (main screen):

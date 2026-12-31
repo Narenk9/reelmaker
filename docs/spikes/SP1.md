@@ -1,6 +1,6 @@
 # SP1 findings: Gemini understanding (2026-12-31)
 
-**Outcome: Gemini is good at finding usable moments and poor at guessing which ones the owner loves.** It listed 13 to 16 of the owner's 17 best moments in the runs with the final prompt. Its scores only partly put them first, so the app needs a quick keep-or-skip step.
+**Outcome: Gemini is good at finding usable moments and poor at guessing which ones the owner loves.** It listed 13 to 16 of the owner's 17 best moments in the runs with the final prompt. Its scores only partly put them first, so the app needs a quick review step. The owner later kept 39 of 3.8 Flash's top 40 suggestions, so most suggestions are good even when they weren't on the original list.
 
 ## Method
 - 38 clips (about 14 minutes) and 20 photos from one trip. The owner wrote 17 best moments before any AI ran.
@@ -41,7 +41,7 @@ Two plans, each choosing about 21 of 78 to 92 candidates. Both had valid ids, no
 
 ## Consequences
 - **Keep 3.5 Flash-Lite for R1**, with the scene-by-scene prompt and the brief's taste included.
-- **Make reviewing moments quick and prominent:** short clips, best first, keep or skip, with skipping the whole step still allowed. A local prototype with 40 moments is ready for the owner to time. Proposed for UX.md once tried.
+- **Make reviewing moments quick and prominent:** short clips, best first, keep or skip, with skipping the whole step still allowed. The owner tried a local prototype with 40 moments: 39 kept, 1 skipped, 9.1 minutes, and asked for it in the product ([ADR-0025](../adr/0025-review-suggested-moments.md)).
 - Kept moments become must-include preferences for the solver, not hints to the model.
 - Set `store: false` on every Gemini call. The Interactions API stores requests by default.
 - Lock ids with an enum in the schema. The small model garbled free-text ids.

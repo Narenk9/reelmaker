@@ -1,17 +1,17 @@
 # Graph Report - reel_maker  (2026-12-31)
 
 ## Corpus Check
-- 95 files · ~25,679 words
+- 96 files · ~26,113 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 12, .example 1, .csv 1)
 
 ## Summary
-- 605 nodes · 679 edges · 74 communities (50 shown, 24 thin omitted)
+- 610 nodes · 688 edges · 72 communities (50 shown, 22 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 1 edges (avg confidence: 0.95)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4d3add8b`
+- Built from commit: `7b4d8e78`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -38,46 +38,45 @@
 - pull_request_template.md
 - health.test.ts
 - CLAUDE.md: reelmaker
+- docs/README.md
 - EDIT ENGINE: AI director, code editor
 - GIT WORKFLOW: AI implements via PRs, you merge
 - RESOURCES (verify licences and activity before depending)
 - main.py
 - MEDIA PIPELINE
 - PRODUCTION READINESS ([ADR-0015](adr/0015-production-ready-definition.md))
-- ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)
+- DEV PROCESS
 - MUSIC
 - 0024-choose-song-section-first.md
 - ADR-0001: Standalone project; browser web app
 - EVALUATION
 - reelmaker: AI music-driven reel editor (design pack)
 - ADR-0002: Owner + invited friends; production-ready portfolio project
-- ADR-0004: Fast first cut + chat refinement + optional director's notes
+- ADR-0019: Public GitHub repo
 - ADR-0011: Editor = player + story strip + chat
 - test_purity.py
 - ADR-0020: Cluster faces and resolve places before the AI call
-- SP1 findings: Gemini understanding (2026-12-31)
+- 0025-review-suggested-moments.md
 - reelmaker
 - AGENTS.md: reelmaker (for Codex, Cursor, Gemini CLI and other agents)
 - ADR-0012: Input limits and speed targets
 - ADR-0017: Export and delivery
-- ADR-0007: Three music modes, one pipeline; library default; no manual BPM
+- ADR-0016: Agent context = intent docs + Graphify graph + CLAUDE.md/AGENTS.md
 - rls.test.sql
 - postcss.config.mjs
 - pnpm-workspace.yaml
 - supabase/README.md
 - reelmaker-worker
 - ADR-0005: Media sources: device, then Google Drive, then Google Photos
-- ADR-0010: Gemini for all AI roles, behind an adapter, with an evaluation harness
+- ADR-0023: Isolated environments, lockfiles and containers
 - graphify
-- RISKS.md
+- docs/README.md
 - run.sh
 - ADR-0013: Five-part brief and a small v1 visual vocabulary
+- KICKOFF: first prompt for Claude Code (personal laptop)
+- 0018-dev-process.md
 - PRIVACY AND SECURITY ([ADR-0014](adr/0014-privacy-retention.md))
 - SP2 findings: music (2026-12-31)
-- ADR-0008: Hybrid: AI directs meaning, code edits timing
-- ADR-0009: Next.js + Supabase + R2 + Python workers
-- 0015-production-ready-definition.md
-- CONTEXT.md
 
 ## God Nodes (most connected - your core abstractions)
 1. `public.projects` - 17 edges
@@ -102,7 +101,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (74 total, 24 thin omitted)
+## Communities (72 total, 22 thin omitted)
 
 ### Community 0 - "UX: screens and interactions (mobile-first)"
 Cohesion: 0.22
@@ -165,8 +164,8 @@ Cohesion: 0.15
 Nodes (13): Budget, Done when, Global constraints, M0 spikes plan, Order, SP1: Gemini understanding, SP2: Music, SP3: Faces (+5 more)
 
 ### Community 15 - "ARCHITECTURE"
-Cohesion: 0.17
-Nodes (12): 1. Principles, 2. Components and deployment, 3.1 Upload → analysis → director's notes, 3.2 First cut, 3.3 Refinement, 3.4 Export, 3. Key flows, 4. Repository layout (monorepo) (+4 more)
+Cohesion: 0.10
+Nodes (18): ADR-0008: Hybrid: AI directs meaning, code edits timing, Consequences, Decision, ADR-0009: Next.js + Supabase + R2 + Python workers, Consequences, Decision, 1. Principles, 2. Components and deployment (+10 more)
 
 ### Community 16 - "PRD: reelmaker v1"
 Cohesion: 0.17
@@ -192,13 +191,17 @@ Nodes (3): GET(), Act, ReelmakerSchemas
 Cohesion: 0.25
 Nodes (7): Architecture rules, Before you change anything, CLAUDE.md: reelmaker, Commands (target), Git and GitHub (see docs/GIT_WORKFLOW.md), Safety and cost, Skills
 
+### Community 22 - "docs/README.md"
+Cohesion: 0.22
+Nodes (3): ADR-0010: Gemini for all AI roles, behind an adapter, with an evaluation harness, Consequences, Decision
+
 ### Community 23 - "EDIT ENGINE: AI director, code editor"
-Cohesion: 0.29
+Cohesion: 0.25
 Nodes (7): 1. Inputs, 2. Solver steps, 3. EDL (output), schema `edl@1`, 4. Edit operations (refinement vocabulary), 5. Refinement LLM contract, 6. Tests, EDIT ENGINE: AI director, code editor
 
 ### Community 24 - "GIT WORKFLOW: AI implements via PRs, you merge"
-Cohesion: 0.11
-Nodes (16): ADR-0019: Public GitHub repo, Consequences, Context, Decision, 1. One-time setup (new laptop, ~30 min), 2. AI permissions (mirrored in CLAUDE.md and AGENTS.md), 3. Branches, commits, PRs, 4. The loop (+8 more)
+Cohesion: 0.25
+Nodes (8): 1. One-time setup (new laptop, ~30 min), 2. AI permissions (mirrored in CLAUDE.md and AGENTS.md), 3. Branches, commits, PRs, 4. The loop, 5. Review checklist (you), 6. Releases, 7. Cadence (typical), GIT WORKFLOW: AI implements via PRs, you merge
 
 ### Community 25 - "RESOURCES (verify licences and activity before depending)"
 Cohesion: 0.25
@@ -212,17 +215,17 @@ Nodes (7): 1. Sources ([ADR-0005](adr/0005-media-sources.md)), 2. Limits and for
 Cohesion: 0.29
 Nodes (7): 1. Reliability, 2. Observability, 3. Testing, 4. Delivery, 5. Operations, 6. UX quality bar, PRODUCTION READINESS ([ADR-0015](adr/0015-production-ready-definition.md))
 
-### Community 29 - "ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)"
-Cohesion: 0.11
-Nodes (14): ADR-0016: Agent context = intent docs + Graphify graph + CLAUDE.md/AGENTS.md, Consequences, Decision, ADR-0018: Development process, Decision, ADR-0023: Isolated environments, lockfiles and containers, Consequences, Decision (+6 more)
+### Community 29 - "DEV PROCESS"
+Cohesion: 0.33
+Nodes (6): 1. Skills by phase, 2. Agent context: three layers, 3. Workflow per milestone, 4. Tooling, 5. Rules (also in CLAUDE.md), DEV PROCESS
 
 ### Community 30 - "MUSIC"
 Cohesion: 0.33
 Nodes (6): 1. Facts that shaped the design (researched 2026-12-30; Instagram points partly from blogs, verify), 2. Three modes, one pipeline ([ADR-0007](adr/0007-music-modes.md)), 3. Library catalogue, 4. Analysis, 5. Handling uploaded audio (B and C), MUSIC
 
 ### Community 31 - "0024-choose-song-section-first.md"
-Cohesion: 0.33
-Nodes (4): ADR-0024: The user can choose the song section before the reel is made, Consequences, Context, Decision
+Cohesion: 0.20
+Nodes (8): ADR-0007: Three music modes, one pipeline; library default; no manual BPM, Consequences, Context, Decision, ADR-0024: The user can choose the song section before the reel is made, Consequences, Context, Decision
 
 ### Community 32 - "ADR-0001: Standalone project; browser web app"
 Cohesion: 0.40
@@ -237,12 +240,12 @@ Cohesion: 0.40
 Nodes (5): Note on prices, models and APIs, Read in this order, reelmaker: AI music-driven reel editor (design pack), Stack at a glance, The product in 30 seconds
 
 ### Community 35 - "ADR-0002: Owner + invited friends; production-ready portfolio project"
-Cohesion: 0.50
-Nodes (3): ADR-0002: Owner + invited friends; production-ready portfolio project, Consequences, Decision
+Cohesion: 0.24
+Nodes (5): ADR-0002: Owner + invited friends; production-ready portfolio project, Consequences, Decision, ADR-0015: Definition of production-ready, Decision
 
-### Community 36 - "ADR-0004: Fast first cut + chat refinement + optional director's notes"
-Cohesion: 0.50
-Nodes (3): ADR-0004: Fast first cut + chat refinement + optional director's notes, Consequences, Decision
+### Community 36 - "ADR-0019: Public GitHub repo"
+Cohesion: 0.40
+Nodes (4): ADR-0019: Public GitHub repo, Consequences, Context, Decision
 
 ### Community 37 - "ADR-0011: Editor = player + story strip + chat"
 Cohesion: 0.50
@@ -256,25 +259,25 @@ Nodes (3): ERD: Supabase Postgres schema, Invariants, RLS policies (summary)
 Cohesion: 0.29
 Nodes (6): Consequences, Crop results, Method, Sharpness, SP4 findings: smart crop and render (2026-12-31), Speed for the 60s reel
 
-### Community 40 - "SP1 findings: Gemini understanding (2026-12-31)"
-Cohesion: 0.29
-Nodes (6): Consequences, Cost, Method, Results, SP1 findings: Gemini understanding (2026-12-31), Story plans (3.8 Flash)
+### Community 40 - "0025-review-suggested-moments.md"
+Cohesion: 0.12
+Nodes (13): ADR-0004: Fast first cut + chat refinement + optional director's notes, Consequences, Decision, ADR-0025: A quick review of the AI's suggested moments before the first cut, Consequences, Context, Decision, Consequences (+5 more)
 
 ### Community 41 - "reelmaker"
 Cohesion: 0.50
 Nodes (3): Develop, reelmaker, Run it
 
-### Community 45 - "ADR-0007: Three music modes, one pipeline; library default; no manual BPM"
+### Community 45 - "ADR-0016: Agent context = intent docs + Graphify graph + CLAUDE.md/AGENTS.md"
 Cohesion: 0.50
-Nodes (4): ADR-0007: Three music modes, one pipeline; library default; no manual BPM, Consequences, Context, Decision
+Nodes (3): ADR-0016: Agent context = intent docs + Graphify graph + CLAUDE.md/AGENTS.md, Consequences, Decision
 
 ### Community 62 - "ADR-0005: Media sources: device, then Google Drive, then Google Photos"
 Cohesion: 0.50
 Nodes (3): ADR-0005: Media sources: device, then Google Drive, then Google Photos, Consequences, Decision
 
-### Community 63 - "ADR-0010: Gemini for all AI roles, behind an adapter, with an evaluation harness"
+### Community 63 - "ADR-0023: Isolated environments, lockfiles and containers"
 Cohesion: 0.50
-Nodes (3): ADR-0010: Gemini for all AI roles, behind an adapter, with an evaluation harness, Consequences, Decision
+Nodes (3): ADR-0023: Isolated environments, lockfiles and containers, Consequences, Decision
 
 ### Community 64 - "graphify"
 Cohesion: 0.50
@@ -288,6 +291,10 @@ Nodes (4): ADR-0020: Cluster faces and resolve places before the AI call, Conseq
 Cohesion: 0.33
 Nodes (5): Consequences, Licence, Method, Results, SP3 findings: faces (2026-12-31)
 
+### Community 68 - "KICKOFF: first prompt for Claude Code (personal laptop)"
+Cohesion: 0.50
+Nodes (4): Before you paste, KICKOFF: first prompt for Claude Code (personal laptop), Later sessions, Prompt to paste
+
 ### Community 71 - "PRIVACY AND SECURITY ([ADR-0014](adr/0014-privacy-retention.md))"
 Cohesion: 0.40
 Nodes (5): 1. Retention, 2. AI data handling, 3. Security controls, 4. User-facing, PRIVACY AND SECURITY ([ADR-0014](adr/0014-privacy-retention.md))
@@ -296,30 +303,22 @@ Nodes (5): 1. Retention, 2. AI data handling, 3. Security controls, 4. User-faci
 Cohesion: 0.33
 Nodes (5): Consequences, Extra: skipping a slow intro, Licences, Results, SP2 findings: music (2026-12-31)
 
-### Community 74 - "ADR-0008: Hybrid: AI directs meaning, code edits timing"
-Cohesion: 0.50
-Nodes (3): ADR-0008: Hybrid: AI directs meaning, code edits timing, Consequences, Decision
-
-### Community 75 - "ADR-0009: Next.js + Supabase + R2 + Python workers"
-Cohesion: 0.50
-Nodes (3): ADR-0009: Next.js + Supabase + R2 + Python workers, Consequences, Decision
-
 ## Knowledge Gaps
 - **3 isolated node(s):** `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 368 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **24 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 369 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **22 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `M1 walking skeleton implementation plan` connect `Slices` to `docs/README.md`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **What connects `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv` to the rest of the system?**
   _3 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `20261231000000_initial_schema.sql` be split into smaller, more focused modules?**
   _Cohesion score 0.1265597147950089 - nodes in this community are weakly interconnected._
 - **Why does `M0 spikes plan` connect `M0 spikes plan` to `docs/README.md`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.08901515151515152 - nodes in this community are weakly interconnected._
 - **Should `sp3-faces/run.py` be split into smaller, more focused modules?**

@@ -48,7 +48,7 @@ Direct posting to Instagram/YouTube; aspect ratios other than 9:16; lyrics, stic
 - **FR-2 Media sources:** a pluggable `MediaSource` interface: device (resumable multipart to R2), Drive (Picker + `drive.file`), Photos (Photos Picker API). Server-side copy for Drive and Photos.
 - **FR-3 Limits:** ≤ 200 files and ≤ 4 GB per project. Photos: JPEG, HEIC/HEIF, PNG, WebP. Video: MP4/MOV, H.264/HEVC, HDR, variable frame rate, any orientation. Clip analysis covers the first 3 minutes plus scene sampling.
 - **FR-4 Analysis:** local (quality, scenes, faces, embeddings) + AI (Gemini media understanding). Cached per media checksum within a project.
-- **FR-5 Director's notes:** people clusters to name and feature, places, best moments, a proposed story plan. Optional.
+- **FR-5 Director's notes:** a quick review of suggested moments ([ADR-0025](adr/0025-review-suggested-moments.md)), people clusters to name and feature, places, a proposed story plan. Optional.
 - **FR-6 Edit engine:** typed `StoryPlan` (AI) → deterministic constraint solver → versioned **EDL**. Exact beat alignment ([EDIT_ENGINE.md](EDIT_ENGINE.md)).
 - **FR-7 Refinement:** chat and gestures → typed **edit operations** → re-solve the affected part only → new version. Ambiguity → one clarifying question.
 - **FR-8 Previews:** 480p preview with a segment cache. Final 1080p only on export.

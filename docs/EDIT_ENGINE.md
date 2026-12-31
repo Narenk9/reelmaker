@@ -27,7 +27,7 @@ class StoryPlan(BaseModel):
     keep_clip_audio: list[str]    # moment ids whose original audio rises under the music
 ```
 - **Pins** from the user (locked slots or timings).
-- **Moment preferences** from the director's notes: must-include and excluded moment IDs.
+- **Moment preferences** from the director's notes: must-include (favourite) and excluded moment IDs, plus moments whose sound is kept. If favourites don't fit in 60s, the solver reports it and the UI asks; it never drops one silently.
 
 ## 2. Solver steps
 1. **Music window:** use the window the user chose on the Song screen; never move it. If they chose none, use the best candidate ([ADR-0024](adr/0024-choose-song-section-first.md)). A candidate should start near a section boundary, skip a slow intro, include the chorus or drop, and end on a phrase end. If it can't end naturally, fade out over 1–2s. After the first cut, the user can move it with the `set_music_window` op.

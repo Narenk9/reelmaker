@@ -12,7 +12,7 @@ Use these terms exactly in code, docs, prompts and UI copy. If a term changes, u
 | **Scene** | A continuous segment within a video, found by scene detection. |
 | **Media analysis** | Per media item: *local* (blur, shake, exposure, scenes, faces, embeddings) + *AI* (people, place, activity, emotion, moment score, best segments with timestamps). Cached by checksum within the project. |
 | **Moment** | A candidate piece for the reel: a whole photo, or a video sub-segment `[in, out]` with a score and tags. |
-| **Moment preference** | A user's must-include or exclude choice for a moment, made in the director's notes. The solver must respect it. |
+| **Moment preference** | A user's choice for a moment, made in the director's notes: *favourite* (must-include), *skip* (exclude) or *keep sound*. Moments without one stay candidates. The solver must respect it. |
 | **Moment score** | 0–1 estimate of how memorable or engaging a moment is (AI + heuristics). |
 | **Face cluster / Person** | A group of face detections believed to be the same person within a project. It is labelled "Person A" until the user names it ("Priya"), and it can be marked **featured**. Never shared across projects. |
 | **Place** | A human-readable location ("Baga Beach, Goa") from GPS (server-side reverse geocoding) or AI inference. |

@@ -22,7 +22,7 @@ Each milestone is a thin end-to-end slice you can demo, built test-first.
 
 ## M2: The AI director (~3–4 weeks)
 - Local analysis (quality, scenes, faces, SigLIP2) + Gemini understanding (`ModelProvider`, cost ledger, cap, kill switch).
-- People clustering + **director's notes** screen. Brief screen. **Song section picker** ([ADR-0024](adr/0024-choose-song-section-first.md)).
+- People clustering + **director's notes** screen, starting with **Review moments** ([ADR-0025](adr/0025-review-suggested-moments.md)). Brief screen. **Song section picker** ([ADR-0024](adr/0024-choose-song-section-first.md)).
 - `StoryPlan` (3.8 Flash) → **solver v1** (window, acts, slot grid, assignment, trim, hard cuts) → **story strip + player**.
 - Golden EDL + property tests. Evaluation harness v0 with 3 golden folders.
 - **Exit:** first impressive demo: AI-directed first cut from a real trip.
