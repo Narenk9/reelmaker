@@ -12,7 +12,7 @@
 | Email (magic links, "ready") | Resend free tier | 0 |
 | Errors | Sentry free | 0 |
 | Domain | optional | ~80 |
-| **Total** | | **≈ 2,900–3,800 uncapped → held ≤ 3,000 by the ₹700 AI cap** |
+| **Total** | | **≈ 2,900–3,500 uncapped → held ≤ 3,000 by the ₹700 AI cap** |
 
 **During development (M0–M5): Supabase Free + mock/replay AI + your own media → ~₹100–300/month.** Upgrade to Pro at launch (M6).
 
