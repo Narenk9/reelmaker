@@ -33,7 +33,7 @@ Direct posting to Instagram/YouTube; aspect ratios other than 9:16; lyrics, stic
 1. As a user, I sign in with Google (or a magic link) using an invited email.
 2. I create a project and upload ~100 photos and clips from my phone. The upload survives switching apps or a dropped connection.
 3. I import a trip folder from Google Drive, or pick photos from Google Photos, without uploading from my phone.
-4. I choose a library song (or my own file, or "I'll add a song in Instagram"), and fill in the brief or skip it.
+4. I choose a library song (or my own file, or "I'll add a song in Instagram"), keep the suggested 60s section or pick another, and fill in the brief or skip it.
 5. I watch live progress ("found 4 people, 3 places…"), then see the **director's notes**: I name people, mark who to feature, and adjust the story plan, or skip.
 6. I get a **first cut** with the player and story strip.
 7. I type "make the beach part longer", "less of me", "keep the laugh in this clip", or "use the photo with the red boat after the sunset", and get a new version in ~20s.
@@ -52,7 +52,7 @@ Direct posting to Instagram/YouTube; aspect ratios other than 9:16; lyrics, stic
 - **FR-6 Edit engine:** typed `StoryPlan` (AI) → deterministic constraint solver → versioned **EDL**. Exact beat alignment ([EDIT_ENGINE.md](EDIT_ENGINE.md)).
 - **FR-7 Refinement:** chat and gestures → typed **edit operations** → re-solve the affected part only → new version. Ambiguity → one clarifying question.
 - **FR-8 Previews:** 480p preview with a segment cache. Final 1080p only on export.
-- **FR-9 Music:** `AudioSource` (library | upload | platform_sync), one analysis path, export variants ([MUSIC.md](MUSIC.md)).
+- **FR-9 Music:** `AudioSource` (library | upload | platform_sync), one analysis path, a section picker before the first cut, export variants ([MUSIC.md](MUSIC.md)).
 - **FR-10 Export:** specs and delivery per [UX.md](UX.md) and [MEDIA_PIPELINE.md](MEDIA_PIPELINE.md).
 - **FR-11 Privacy:** retention jobs, delete project or account, location data stripped before AI calls, per-project face data, consent checkbox, privacy page ([PRIVACY_SECURITY.md](PRIVACY_SECURITY.md)).
 - **FR-12 Cost:** every AI call logged to `cost_ledger`. A monthly cap disables new AI jobs. A kill switch.

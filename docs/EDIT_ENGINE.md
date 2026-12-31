@@ -30,7 +30,7 @@ class StoryPlan(BaseModel):
 - **Moment preferences** from the director's notes: must-include and excluded moment IDs.
 
 ## 2. Solver steps
-1. **Music window:** pick the 60s window. It should start near a section boundary, include the chorus or drop, and end on a phrase end. If it can't end naturally, fade out over 1–2s. A user can move it with the `set_music_window` op.
+1. **Music window:** use the window the user chose on the Song screen; never move it. If they chose none, use the best candidate ([ADR-0024](adr/0024-choose-song-section-first.md)). A candidate should start near a section boundary, skip a slow intro, include the chorus or drop, and end on a phrase end. If it can't end naturally, fade out over 1–2s. After the first cut, the user can move it with the `set_music_window` op.
 2. **Act layout:** map acts onto the window in order. Snap act boundaries to **section boundaries**, or to downbeats when sections don't align. Respect act shares within ±15%.
 3. **Slot grid:** within each act, generate cut points on beats. Slot length follows energy and pacing:
    - high energy → 1–2 beats

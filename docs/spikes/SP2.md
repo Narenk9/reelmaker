@@ -37,4 +37,4 @@ The owner asked how a reel avoids a slow song start. A first automatic picker sc
 | Mid-tempo song | 20 dB quieter | 0:25 to 1:25 |
 | Instrumental | 13 dB quieter | 0:52 to 1:52 |
 
-All three picks start on a detected section change. Whether they are the right parts is for the owner to judge by ear.
+All three picks start on a detected section change. The owner listened and would have chosen the same parts, plus some other sections, which led to [ADR-0024](../adr/0024-choose-song-section-first.md).
