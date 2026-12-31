@@ -40,7 +40,7 @@ Status: **design complete (2026-12-30); M0 in progress.**
 | — | [KICKOFF.md](KICKOFF.md) | First prompt for Claude Code on the new machine |
 
 ## Stack at a glance
-Next.js (Vercel) · Supabase (Postgres, Auth, Realtime, pgvector) · Cloudflare R2 · Python workers (Cloud Run or Modal; a spike decides) · Gemini (3.5 Flash-Lite + 3.8 Flash) behind a `ModelProvider` adapter · SigLIP2 + YuNet/SFace + Beat This! on CPU · ffmpeg · Graphify knowledge graph for agents.
+Next.js (Vercel) · Supabase (Postgres, Auth, Realtime, pgvector) · Cloudflare R2 · Python workers (Modal) · Gemini (3.5 Flash-Lite + 3.8 Flash) behind a `ModelProvider` adapter · SigLIP2 + YuNet/SFace + Beat This! on CPU · ffmpeg · Graphify knowledge graph for agents.
 
 ## Note on prices, models and APIs
 Prices, model names, free tiers and Google API rules were researched on **2026-12-30**, partly from third-party pages. **Re-verify them on official pages before building or spending money.** Items marked *(verify)* are known to be uncertain.

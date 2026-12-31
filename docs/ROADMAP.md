@@ -10,7 +10,7 @@ Each milestone is a thin end-to-end slice you can demo, built test-first.
 - [x] **SP2 Music:** Beat This! + sections on 5 songs (3 were supplied). Beat and section accuracy by ear. CPU time.
 - [ ] **SP3 Faces:** YuNet + SFace clustering on group photos. Pick a threshold. Licence check.
 - [ ] **SP4 Smart crop + render:** landscape clip → 9:16 crop path. Render speed for 60s at 480p/1080p.
-- [ ] **SP5 Worker hosting:** Cloud Run (service + jobs) vs Modal: cold start, render time, egress cost → **decide** (ADR amendment).
+- [x] **SP5 Worker hosting:** Cloud Run (service + jobs) vs Modal: cold start, render time, egress cost → **decide** (ADR amendment).
 - [ ] **SP6 Upload:** Uppy multipart to R2 from iOS Safari/Android Chrome with app switching.
 
 ## M1: Walking skeleton (~2–3 weeks)
