@@ -2,7 +2,7 @@
 
 ## Music and editing references
 - Beat This! (beats/downbeats, MIT): https://github.com/CPJKU/beat_this
-- All-In-One music structure: https://github.com/mir-aidj/all-in-one
+- All-In-One music structure (**not used**: needs madmom, whose models are non-commercial, [ADR-0026](adr/0026-own-section-finder.md)): https://github.com/mir-aidj/all-in-one
 - librosa: https://github.com/librosa/librosa
 - PySceneDetect: https://github.com/Breakthrough/PySceneDetect
 - CutClaw (agentic auto-editing, has paper; read its design first): https://github.com/GVCLab/CutClaw

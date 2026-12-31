@@ -30,7 +30,7 @@ The **with-audio file in mode C** is useful for previews and sharing on WhatsApp
 
 ## 4. Analysis
 - **Beat This!** (MIT, ISMIR 2024): beats + downbeats.
-- **All-In-One:** sections (intro/verse/chorus/bridge/outro). Heavier (madmom + Demucs). Runs in the batch worker. Library tracks are pre-computed.
+- **Section finder** (our own, [ADR-0026](adr/0026-own-section-finder.md)): marks where the song changes, on a downbeat, from timbre and loudness. It gives no names such as "chorus". Library tracks are pre-computed.
 - librosa: energy curve (RMS/onset strength) to drive pacing.
 - **Window selection** (see EDIT_ENGINE §2.1): up to 5 candidates, scored on loudness, a strong opening and starting at a section change. The user can choose before the first cut ([ADR-0024](adr/0024-choose-song-section-first.md)). Cached by sha256.
 - **No manual BPM entry** in v1 ([ADR-0007](adr/0007-music-modes.md)): beat accuracy is the quality promise.

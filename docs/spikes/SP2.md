@@ -1,6 +1,6 @@
 # SP2 findings: music (2026-12-31)
 
-**Outcome: use Beat This! for beats and downbeats, plus our own section finder. Do not use All-In-One or madmom.** The owner still has to confirm beats and sections by ear.
+**Outcome: use Beat This! for beats and downbeats, plus our own section finder. Do not use All-In-One or madmom.** The owner agreed with the chosen song parts by ear, but has not confirmed the individual beats.
 
 ## Licences
 | Tool | Licence | Usable in the product? |
@@ -25,7 +25,7 @@ Beat This! was run without its optional madmom post-processing (`dbn=False`).
 - The section finder compares timbre and loudness bar by bar and always lands on a downbeat. It found 3 to 5 changes a song in under 0.1s. It gives no names such as "chorus".
 
 ## Consequences
-- Proposed change to ADR-0007 and MUSIC.md: replace All-In-One with the section finder, and drop section names or let the story model suggest them from the energy curve.
+- Accepted by the owner as [ADR-0026](../adr/0026-own-section-finder.md): the section finder replaces All-In-One, and sections have no names.
 - The engine should tolerate songs whose bars are unreliable, by falling back to beats.
 
 ## Extra: skipping a slow intro
