@@ -1,8 +1,26 @@
-.PHONY: check check-web check-worker check-worker-docker check-schemas check-db schemas graph up down
+.PHONY: check check-private check-licences check-licences-web check-licences-worker check-web check-worker check-worker-docker check-schemas check-db schemas graph up down
 
 export AI_PROVIDER ?= mock
 
-check: check-web check-worker check-schemas
+# uv supplies Python, so this works on Windows too.
+PYTHON ?= uv run --no-project --python 3.12 python
+
+check: check-private check-web check-worker check-schemas check-licences
+
+# The repo is public: no media or secret files, now or in the history.
+check-private:
+	$(PYTHON) -m unittest discover -s scripts/tests
+	$(PYTHON) scripts/check_private_files.py
+
+# Needs the web and worker packages installed (check-web and check-worker do that).
+check-licences: check-licences-web check-licences-worker
+
+check-licences-web:
+	pnpm -r licenses list --json > .licences.json
+	$(PYTHON) scripts/check_licences.py web < .licences.json
+
+check-licences-worker:
+	cd services/worker && uv run python ../../scripts/check_licences.py worker
 
 check-web:
 	pnpm install --frozen-lockfile

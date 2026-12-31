@@ -1,3 +1,6 @@
+## In plain words
+<!-- For the owner: what changes, what could go wrong, what the AI review found and what was not fixed -->
+
 ## What & why
 <!-- One roadmap slice. Link: docs/plans/Mx-*.md → item -->
 

@@ -13,7 +13,7 @@ The AI coding tool works on branches and opens pull requests against your **pers
    - CI workflow: created during M0 (see KICKOFF).
 4. **Protect `main`** (Settings → Branches → rule or ruleset for `main`):
    - [ ] Require a pull request before merging
-   - [ ] Require status checks: `web`, `worker`, `schemas-sync`, `db`, `containers`, `graphify` (add `e2e` when M1 creates it)
+   - [ ] Require status checks: `private-files`, `web`, `worker`, `schemas-sync`, `db`, `containers`, `graphify` (add `e2e` when M1 creates it)
    - [ ] Require branches to be up to date before merging
    - [ ] Block force pushes and deletions
    - [ ] **Auto-merge disabled**
@@ -49,12 +49,14 @@ The AI coding tool works on branches and opens pull requests against your **pers
 ## 4. The loop
 ```
 pick slice (you) → AI: branch → failing test → code → refactor → make check
-   → push → open PR (template) → CI (lint · types · tests · schema sync · graphify · e2e · eval smoke)
+   → push → open PR (template) → CI (private files · licences · lint · types · tests · schema sync · graphify · e2e · eval smoke)
+   → AI reviews its own code PR, fixes real problems, then posts a short plain-language summary with the risks
    → you review (laptop / GitHub mobile) → comments → AI fixes on same branch → CI
    → you merge (squash) → main auto-deploys to staging (Vercel + worker) → next slice from fresh main
 ```
 - **Merge method:** squash merge (one commit per slice on `main`), with a PR title that follows Conventional Commits.
 - **After merge:** the AI pulls `main` and starts the next slice. It never stacks unmerged work for more than 1–2 PRs.
+- **AI review:** every PR that changes code gets an AI code review before you are asked to merge. Nothing the review found is hidden: what was not fixed is listed under risks. It helps your review; it does not replace your merge decision.
 - **"Babysit" modes:** if the tool offers a mode that watches the PR and fixes CI and review comments (e.g. Claude Code `/ship` or `/steward` where available), use it. **Merging stays manual.**
 
 ## 5. Review checklist (you)

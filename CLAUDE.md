@@ -38,4 +38,5 @@ AI music-driven reel editor: a web app that turns trip photos/clips into a 60s 9
 - You MAY: create branches (`feat/m<N>-<slug>`, `fix/…`, `docs/…`), commit (Conventional Commits), push your branches, open/update PRs using `.github/pull_request_template.md`, reply to review comments, fix CI on the same branch.
 - You must NEVER: push to `main`, merge any PR, enable auto-merge, force-push shared branches, change branch protection/repo settings/secrets/Actions permissions, add collaborators, or commit secrets or real user media.
 - One PR = one roadmap slice (≈ ≤ 400 changed lines excluding generated files). Update the plan checkbox, CONTEXT/ADRs and graphify-out in the same PR.
+- Before asking the owner to merge a code PR: run a code review, fix real problems, and give a short plain-language summary of the changes and remaining risks.
 - Before opening a PR: `make check` passes. Attach eval metrics if AI/engine/prompt changed.
