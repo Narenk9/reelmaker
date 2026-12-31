@@ -1,0 +1,107 @@
+# M1 walking skeleton implementation plan
+
+> **For agentic workers:** use `superpowers:executing-plans` with `tdd`, one PR per slice. Steps use checkbox syntax for tracking.
+
+**Goal:** an invited friend makes a basic beat-synced reel end to end on a phone.
+**Architecture:** the web app signs users in, presigns uploads and queues work through database functions. The worker drains a Postgres queue, ingests media, cuts on downbeats with a pure function, and renders with ffmpeg. There is no AI in M1.
+**Spec:** [ROADMAP](../ROADMAP.md) M1, [ARCHITECTURE](../ARCHITECTURE.md), [ERD](../ERD.md), [MEDIA_PIPELINE](../MEDIA_PIPELINE.md), [PRIVACY_SECURITY](../PRIVACY_SECURITY.md)
+
+## Global constraints
+- The service role is used **only in workers**. The web app acts as the signed-in user, under RLS.
+- Every client write arrives with its grant, policy and isolation test in the same PR.
+- `domain/` and `engine/` stay pure. Every job is idempotent, retried with backoff, and dead-lettered.
+- R2 is private: upload and preview URLs last ≤ 15 min, export downloads ≤ 1h.
+- Limits: ≤ 200 files and ≤ 4 GB per project. Presets and wording not in the docs need the owner's OK.
+
+## Needs first
+SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can start before them.
+
+## Questions for the owner
+1. **Too little media:** what should M1 do when the media can't fill 60s? I suggest a shorter reel ending on a downbeat, with a note in the UI. (OQ-8)
+2. **First library track:** which song? It must be at least 60s long, and I need its licence page saved.
+3. **Wording:** the consent text and privacy page need your approval before they ship.
+
+## Review focus
+- A HEIC photo with rotation metadata appears upright.
+- A corrupt file is skipped with its name shown, and the reel still completes.
+- Tapping "make my reel" twice produces one job.
+- A worker killed mid-render is recovered by the sweeper, without a duplicate export.
+- A revoked friend with a live session can no longer upload.
+
+## Slices
+
+### 1. Invite-only sign-in
+**Files:** `supabase/migrations/*_auth.sql`, `supabase/tests/auth.test.sql`, `apps/web/src/app/(auth)/`, `apps/web/src/lib/supabase/`
+**Produces:** a trigger on `auth.users` that creates `profiles`; `is_allowlisted()` already exists.
+- [ ] pgTAP: an invited email gets a profile and becomes `active`; an uninvited email gets no access; matching ignores case; a revoked user loses access at once
+- [ ] Implement Google and magic-link sign-in with the UX.md labels, then the "not invited" screen
+- [ ] pgTAP passes, `make check` passes
+
+### 2. Projects and consent
+**Files:** `supabase/migrations/*_projects.sql`, `supabase/tests/projects.test.sql`, `apps/web/src/app/projects/`
+**Produces:** `create_project(title text, consent boolean) returns uuid`
+- [ ] pgTAP: rejected without consent; rejected for a non-allow-listed user; rejected past `quota_reels_month`; another user can't see it
+- [ ] Implement the function, the projects list and "New reel"
+
+### 3. Device upload
+**Files:** `apps/web/src/lib/storage/sign.ts`, `apps/web/src/app/api/uploads/`, `apps/web/src/components/uploader.tsx`
+**Consumes:** `create_project`. **Produces:** `media_items` rows with `original_key = projects/<project_id>/originals/<media_id>`
+- [ ] Vitest: signing fails for another user's project, the 201st file, and a total over 4 GB; URLs expire in ≤ 15 min; keys can't escape the project prefix
+- [ ] Implement multipart sign, complete and abort, then the Uppy screen with progress per file
+
+### 4. Job queue
+**Files:** `reelmaker_worker/jobs/queue.py`, `jobs/sweeper.py`, `tests/integration/test_queue.py`, `supabase/migrations/*_enqueue.sql`
+**Produces:** `claim(worker_id: str) -> Job | None`, `succeed(job_id)`, `fail(job_id, error: str)`, `sweep(now: datetime) -> SweepResult`; SQL `enqueue(project uuid, job_type text, key text) returns uuid`, which checks ownership and an allowed list of job types
+- [ ] Integration: two workers never claim the same job; the same key queues once; failures back off and end as `dead` at `max_attempts`; stale locks return to the queue; a client can't enqueue for another user's project
+- [ ] Implement with `FOR UPDATE SKIP LOCKED`
+
+### 5. Ingest
+**Files:** `reelmaker_worker/media/probe.py`, `media/proxy.py`, `jobs/handlers/ingest.py`, `tests/media/`; ffmpeg is added to `services/worker/Dockerfile`
+**Consumes:** the queue, Storage. **Produces:** `ingest(media_id: UUID) -> None`, which writes proxy, thumbnail and metadata
+- [ ] Tests on small generated files: HEIC, rotated MOV, HDR, variable frame rate, and a text file renamed `.jpg`
+- [ ] Tests: proxy and thumbnail contain **no EXIF or GPS**; a second run changes nothing; a bad file becomes `skipped` with a reason; duplicates within a project are dropped
+- [ ] Implement `Storage` (R2 adapter plus an in-memory one for tests) and the handler
+
+### 6. One library track
+**Files:** `scripts/add_library_track.py`, `reelmaker_worker/domain/music.py`, `reelmaker_worker/music/beats.py`
+**Produces:** `MusicAnalysis(bpm, beats, downbeats, …)`, computed once when the track is added
+- [ ] Tests: the script refuses a track without a licence snapshot or credit text; downbeats are a subset of beats and strictly increasing
+- [ ] Implement the script with the analyser SP2 selected
+
+### 7. Beat-synced cut
+**Files:** `reelmaker_worker/domain/edl.py`, `reelmaker_worker/engine/simple_cut.py`, `tests/engine/test_simple_cut.py`
+**Produces:** `EDL`, `Slot`, and `simple_cut(moments: list[Moment], music: MusicAnalysis, seed: int) -> EDL`
+- [ ] Property tests: every cut is within one frame of a downbeat; slots are contiguous from 0; items are in capture order; photos last ≤ 2s; no source range exceeds its clip; the same inputs give the same EDL
+- [ ] Golden test: one fixture produces the committed `tests/golden/simple_cut.json`
+- [ ] Implement, export the schema and regenerate the TypeScript types
+
+### 8. Render and export
+**Files:** `reelmaker_worker/media/render.py`, `jobs/handlers/render.py`, `tests/media/test_render.py`
+**Consumes:** `EDL`. **Produces:** the `Renderer` port with its ffmpeg adapter, `render_segment(spec: SegmentSpec) -> StorageKey` and `assemble(edl, variant, quality) -> StorageKey`
+- [ ] Tests with `ffprobe`: 1080×1920, H.264, AAC, faststart, duration within one frame of the EDL, loudness −14 LUFS ±1; an unchanged segment comes from the cache
+- [ ] Implement with a centre crop. Smart crop is M2
+
+### 9. Progress and download
+**Files:** `apps/web/src/app/projects/[id]/`, `apps/web/src/lib/events.ts`
+- [ ] Tests: another user receives no events; reloading the page restores progress; skipped files are listed by name
+- [ ] Implement Realtime progress, the player and "Save video"
+
+### 10. Retention and deletion
+**Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
+**Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`
+- [ ] Tests: nothing is deleted at 6 days 23 hours; at 7 days originals, proxies, thumbnails and uploaded audio are gone from storage **and** the database while exports remain; exports go at 90 days; deleting an account leaves only the audit tombstone and unattributed spend; every deletion is audited
+- [ ] Implement the sweep, delete project, delete account and the privacy page
+
+### 11. Staging and observability
+**Files:** `.github/workflows/deploy-staging.yml`, `reelmaker_worker/logging.py`, Sentry setup in both apps
+- [ ] Tests: each log line has `project_id` and `job_id`, with `user_id` hashed; Sentry events carry no filenames or email addresses
+- [ ] Deploy to the host chosen in SP5. The owner creates the accounts and secrets
+
+### 12. End-to-end test
+**Files:** `apps/web/e2e/first-reel.spec.ts`, a new CI job `e2e`
+- [ ] Playwright on a mobile viewport: sign in, consent, upload fixtures, make a reel, download it, delete the project
+- [ ] The owner adds `e2e` to the required checks
+
+## Exit
+- [ ] A friend makes a reel on their own phone, on staging
+- [ ] `/code-review` and `/security-review` findings are closed, then tag `v0.1-M1`

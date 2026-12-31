@@ -1,0 +1,5 @@
+.next
+pnpm-lock.yaml
+packages/schemas/schema
+packages/schemas/src
+apps/web/next-env.d.ts

@@ -1,0 +1,10 @@
+**/.git
+**/node_modules
+**/.next
+**/.venv
+**/.env*
+docs
+graphify-out
+media
+services
+supabase

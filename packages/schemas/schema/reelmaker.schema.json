@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "Act": {
+      "additionalProperties": false,
+      "description": "A named story section of the reel.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "moment_ids": {
+          "description": "Ranked candidate moments for this act",
+          "items": {
+            "type": "string"
+          },
+          "title": "Moment Ids",
+          "type": "array"
+        },
+        "mood_shift": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mood Shift"
+        },
+        "share": {
+          "description": "Target fraction of the reel",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Share",
+          "type": "number"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "share",
+        "moment_ids"
+      ],
+      "title": "Act",
+      "type": "object"
+    }
+  },
+  "title": "ReelmakerSchemas"
+}
