@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { projectProblem } from "@/lib/projects";
+import { hasArrived, signWhole } from "@/lib/storage/sign";
 import { createClient } from "@/lib/supabase/server";
 
 export async function createProject(form: FormData) {
@@ -37,4 +38,44 @@ export async function removeFile(media: string): Promise<boolean> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("remove_upload", { media });
   return !error;
+}
+
+const SONG_PROBLEMS = ["rights_required", "bad_title", "empty", "too_big"];
+
+/** Registers the project's song, and returns a link to store it. */
+export async function startSong(
+  project: string,
+  song: { title: string; rights: boolean; filename: string; bytes: number },
+): Promise<{ key: string; url: string } | { problem: string }> {
+  const supabase = await createClient();
+  const { data: key, error } = await supabase.rpc("start_song", {
+    project,
+    ...song,
+  });
+  if (!error) return { key, url: await signWhole({ key, bytes: song.bytes }) };
+  if (SONG_PROBLEMS.includes(error.message)) return { problem: error.message };
+  throw new Error("Could not add the song", { cause: error });
+}
+
+/**
+ * Makes a stored song the project's song, and queues its analysis.
+ * Returns false if the file isn't all there. Safe to repeat.
+ */
+export async function finishSong(
+  project: string,
+  key: string,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { data: upload, error } = await supabase
+    .from("song_uploads")
+    .select("bytes")
+    .eq("audio_key", key)
+    .maybeSingle();
+  if (error) throw new Error("Could not look up the song", { cause: error });
+  if (upload && !(await hasArrived({ key, bytes: upload.bytes }))) return false;
+  // Without an upload, an earlier try may have got through. The database knows.
+  const finish = await supabase.rpc("finish_song", { project, key });
+  if (finish.error)
+    throw new Error("Could not finish the song", { cause: finish.error });
+  return true;
 }

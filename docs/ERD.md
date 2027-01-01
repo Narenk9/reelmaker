@@ -116,6 +116,8 @@ erDiagram
     text sha256
     timestamptz rights_ack_at
     text platform_song_title
+    text status "uploaded|analyzed|failed|skipped"
+    text error
     numeric window_start_s
     numeric window_end_s }
   MUSIC_ANALYSES { text sha256 PK
@@ -210,7 +212,7 @@ erDiagram
     text comment }
 ```
 
-Additional tables: `segment_cache(project_id + hash PK, video_key, quality, created_at, last_used_at)`, `audit_log(id, actor_id, action, target, meta, created_at)`, `app_settings(key PK, value jsonb)` (monthly cap, kill switch, feature flags), `dead_letters` (view over `jobs` where status='dead').
+Additional tables: `song_uploads(audio_key PK, project_id, title, filename, bytes, rights_ack_at)` (songs whose file has not arrived yet; readable by the project owner), `segment_cache(project_id + hash PK, video_key, quality, created_at, last_used_at)`, `audit_log(id, actor_id, action, target, meta, created_at)`, `app_settings(key PK, value jsonb)` (monthly cap, kill switch, feature flags), `dead_letters` (view over `jobs` where status='dead').
 
 ## RLS policies (summary)
 - **Deny by default.** Clients start with no privileges. A slice that needs a client write adds the grant, the policy and an isolation test together.

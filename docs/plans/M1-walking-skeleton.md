@@ -67,9 +67,9 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 ### 6. Your own song
 **Files:** `apps/web/src/components/song-upload.tsx`, `reelmaker_worker/domain/music.py`, `reelmaker_worker/music/beats.py`, `reelmaker_worker/music/sections.py`, `jobs/handlers/music.py`
 **Consumes:** the upload signing from slice 3. **Produces:** an `audio_sources` row with `kind = platform_sync`, and `MusicAnalysis(bpm, beats, downbeats, sections, windows)`, cached by checksum
-- [ ] Tests: no upload without the rights checkbox and a song title, and the checkbox is in `audit_log`; another user can't read the song or its analysis; a file that isn't audio, or is shorter than 60s, is refused with a clear message
-- [ ] Tests on generated audio: downbeats are a subset of beats and strictly increasing; the best window starts on a downbeat and skips a quiet intro
-- [ ] Implement with Beat This! and our section finder. M1 uses the best window; the picker is M2
+- [x] Tests: no upload without the rights checkbox and a song title, and the checkbox is in `audit_log`; another user can't read the song or its analysis; a file that isn't audio, or is shorter than 60s, is refused with a clear message
+- [x] Tests on generated audio: downbeats are a subset of beats and strictly increasing; the best window starts on a downbeat and skips a quiet intro
+- [x] Implement with Beat This! and our section finder. M1 uses the best window; the picker is M2
 
 ### 7. Beat-synced cut
 **Files:** `reelmaker_worker/domain/edl.py`, `reelmaker_worker/engine/simple_cut.py`, `tests/engine/test_simple_cut.py`
@@ -94,6 +94,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`
 - [ ] Tests: nothing is deleted at 6 days 23 hours; at 7 days originals, proxies, thumbnails and uploaded audio are gone from storage **and** the database while exports remain; exports go at 90 days; deleting an account leaves only the audit tombstone and unattributed spend; every deletion is audited
 - [ ] A project deleted while its files are being prepared leaves nothing behind in storage
+- [ ] Delete everything under `projects/<id>/`, including songs that were replaced or never finished, and the analyses of all of them
 - [ ] Implement the sweep, delete project and delete account. Check that the privacy page (slice 2) matches what the app does, and add the backup period
 
 ### 11. Staging and observability

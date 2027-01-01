@@ -31,6 +31,8 @@ insert into library_tracks (id, title, artist, source_url, license, license_snap
   values ('30000000-0000-0000-0000-000000000001', 'T', 'A', 'https://example.test', 'test', 'l', 'a', 's');
 insert into audio_sources (project_id, kind, library_track_id) values
   ('10000000-0000-0000-0000-000000000001', 'library', '30000000-0000-0000-0000-000000000001');
+insert into song_uploads (audio_key, project_id, title, filename, bytes) values
+  ('k', '10000000-0000-0000-0000-000000000001', 'T', 'a.mp3', 1);
 insert into director_notes (project_id, version, content) values
   ('10000000-0000-0000-0000-000000000001', 1, '{}');
 insert into story_plans (project_id, version, content) values
@@ -50,7 +52,7 @@ insert into feedback (project_id, rating) values
 
 create temp table owned (name text);
 insert into owned values ('projects'), ('media_items'), ('media_analyses'), ('embeddings'),
-  ('people'), ('faces'), ('audio_sources'), ('director_notes'), ('story_plans'),
+  ('people'), ('faces'), ('audio_sources'), ('song_uploads'), ('director_notes'), ('story_plans'),
   ('edit_versions'), ('renders'), ('chat_messages'), ('project_events'), ('feedback');
 create temp table private (name text);
 insert into private values ('allowlist'), ('music_analyses'), ('share_links'), ('segment_cache'),

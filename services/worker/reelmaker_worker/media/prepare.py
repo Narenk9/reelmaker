@@ -5,7 +5,6 @@ Files come from strangers, so the type is decided by what is inside, never by th
 
 import io
 import json
-import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from fractions import Fraction
@@ -15,6 +14,8 @@ from typing import Any, Literal
 from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener  # pyright: ignore[reportUnknownVariableType]
 
+from reelmaker_worker.media.tools import BadFile, run
+
 register_heif_opener()
 Image.MAX_IMAGE_PIXELS = 110_000_000  # Refuses over twice this. Phones go up to 200 megapixels.
 
@@ -22,11 +23,6 @@ PHOTO_FORMATS = ("JPEG", "HEIF", "PNG", "WEBP")
 VIDEO_CODECS = {"h264", "hevc"}
 HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
 PHOTO_EDGE, THUMB_EDGE = 2048, 512
-TIME_LIMIT_S = 45 * 60.0  # For converting one video.
-
-
-class BadFile(Exception):
-    """The file itself is the problem, so trying again won't help. The message is a code."""
 
 
 @dataclass(frozen=True)
@@ -107,7 +103,7 @@ def _photo_time(exif: dict[int, Any]) -> datetime | None:
 def _video(source: Path, folder: Path) -> Prepared:
     # Only the MP4/MOV reader and only local files, so nothing inside can point elsewhere.
     read = ("-protocol_whitelist", "file", "-f", "mov")
-    found = _run(
+    found = run(
         "ffprobe", *read, "-show_streams", "-show_format", "-of", "json", source, bad="not_media"
     )
     info = json.loads(found)
@@ -146,14 +142,14 @@ def _video(source: Path, folder: Path) -> Prepared:
     filters += [f"fps={60 if fps >= 50 else 30}", "format=yuv420p"]
 
     proxy, thumb = folder / "proxy.mp4", folder / "thumb.jpg"
-    _run(
+    run(
         *("ffmpeg", "-y", "-xerror", *read, "-i", source),
         *("-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1"),
         *("-vf", ",".join(filters), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18"),
         *("-g", "30", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-movflags", "+faststart", proxy),
         bad="broken",
     )  # fmt: skip
-    _run(
+    run(
         *("ffmpeg", "-y", "-ss", f"{min(1, duration / 2):.3f}", "-i", proxy, "-frames:v", "1"),
         *("-vf", f"scale={THUMB_EDGE}:{THUMB_EDGE}:force_original_aspect_ratio=decrease"),
         *("-update", "1", "-q:v", "4", thumb),
@@ -163,25 +159,6 @@ def _video(source: Path, folder: Path) -> Prepared:
     return Prepared(
         *("video", width, height, _video_time(tags), proxy, thumb), duration, float(fps), hdr
     )
-
-
-def _run(tool: str, *args: str | Path, bad: str) -> bytes:
-    try:
-        done = subprocess.run(
-            [tool, "-v", "error", *map(str, args)],
-            capture_output=True,
-            stdin=subprocess.DEVNULL,
-            timeout=TIME_LIMIT_S,
-        )
-    except subprocess.TimeoutExpired as error:
-        raise BadFile("too_slow") from error
-    if done.returncode == 0:
-        return done.stdout
-    message = done.stderr.decode(errors="replace")[-500:]
-    # Killed, or the machine is full: our side, so the job should be tried again.
-    if done.returncode < 0 or "No space left" in message or "Cannot allocate" in message:
-        raise RuntimeError(f"{tool} was stopped: {done.returncode} {message}")
-    raise BadFile(bad)
 
 
 def _rate(text: str | None) -> Fraction | None:

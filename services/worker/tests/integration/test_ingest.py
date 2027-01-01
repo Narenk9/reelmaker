@@ -2,68 +2,28 @@
 
 import shutil
 import threading
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-import psycopg
 import pytest
 
 from reelmaker_worker.jobs import runner
 from reelmaker_worker.jobs.handlers.ingest import ingest
 from reelmaker_worker.jobs.queue import JobQueue
 from reelmaker_worker.jobs.sweeper import STALE_AFTER, SweepResult, sweep
-from reelmaker_worker.media.prepare import BadFile, Prepared
+from reelmaker_worker.media.prepare import Prepared
+from reelmaker_worker.media.tools import BadFile
 from reelmaker_worker.storage import Storage
+from tests.integration.conftest import OWNER, PROJECT, Db, MemoryStorage, as_user
 from tests.media.make import MARKERS, jpeg_size, photo, video
-
-OWNER = UUID("00000000-0000-0000-0000-0000000000f1")
-PROJECT = UUID("10000000-0000-0000-0000-0000000000f1")
-Db = psycopg.Connection[Any]
-
-
-class MemoryStorage:
-    """Keeps files in memory, and counts how often each one is written."""
-
-    def __init__(self) -> None:
-        self.files: dict[str, bytes] = {}
-        self.types: dict[str, str] = {}
-        self.writes = 0
-        self.broken = False
-
-    def download(self, key: str, path: Path) -> None:
-        if self.broken:
-            raise ConnectionError("storage is down")
-        path.write_bytes(self.files[key])
-
-    def upload(self, path: Path, key: str, content_type: str) -> None:
-        self.files[key] = path.read_bytes()
-        self.types[key] = content_type
-        self.writes += 1
-
-
-@pytest.fixture
-def storage() -> MemoryStorage:
-    return MemoryStorage()
 
 
 @pytest.fixture(autouse=True)
-def project(db: Db) -> Iterator[None]:
+def ready(project: None) -> None:
     if not shutil.which("ffmpeg"):
         pytest.skip("ffmpeg is not installed")
-    db.execute("insert into allowlist (email) values ('ingest@example.test')")
-    db.execute(
-        "insert into auth.users (id, email, email_confirmed_at)"
-        " values (%s, 'ingest@example.test', now())",
-        (OWNER,),
-    )
-    db.execute("insert into projects (id, owner_id, title) values (%s, %s, 'T')", (PROJECT, OWNER))
-    yield
-    db.execute("delete from projects where id = %s", (PROJECT,))
-    db.execute("delete from auth.users where id = %s", (OWNER,))
-    db.execute("delete from allowlist where email = 'ingest@example.test'")
 
 
 def upload(db: Db, storage: MemoryStorage, path: Path) -> UUID:
@@ -76,12 +36,7 @@ def upload(db: Db, storage: MemoryStorage, path: Path) -> UUID:
         (media, PROJECT, path.name, key),
     )
     storage.files[key] = path.read_bytes()
-    with db.transaction():
-        db.execute("set local role authenticated")
-        db.execute(
-            "select set_config('request.jwt.claims', %s, true)",
-            (f'{{"sub":"{OWNER}","role":"authenticated"}}',),
-        )
+    with as_user(db, OWNER):
         db.execute("select finish_upload(%s)", (media,))
     return media
 

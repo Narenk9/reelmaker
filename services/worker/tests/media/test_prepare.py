@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from reelmaker_worker.media.prepare import BadFile, prepare
+from reelmaker_worker.media.prepare import prepare
+from reelmaker_worker.media.tools import BadFile
 from tests.media.make import MARKERS, photo, video
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is not installed")
@@ -181,6 +182,6 @@ def test_sound_only_is_refused(tmp_path: Path) -> None:
 def test_a_conversion_that_takes_too_long_is_stopped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("reelmaker_worker.media.prepare.TIME_LIMIT_S", 0.2)
+    monkeypatch.setattr("reelmaker_worker.media.tools.TIME_LIMIT_S", 0.1)
     with pytest.raises(BadFile, match="too_slow"):
-        prepare(video(tmp_path / "a.mp4", size="1920x1080", seconds=8), tmp_path)
+        prepare(video(tmp_path / "a.mp4", size="1920x1080", seconds=3), tmp_path)
