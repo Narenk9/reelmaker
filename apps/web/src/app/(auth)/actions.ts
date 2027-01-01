@@ -27,6 +27,15 @@ export async function emailLink(form: FormData) {
   );
 }
 
+export async function confirmLink(form: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({
+    type: "email",
+    token_hash: String(form.get("token_hash") ?? ""),
+  });
+  redirect(error ? "/sign-in?problem=link" : "/");
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });

@@ -82,7 +82,7 @@ jobs:
         with: { persist-credentials: false }
       - run: make check-worker-docker
       - run: make up
-      - run: curl --fail --silent http://127.0.0.1:3000/health && curl --fail --silent http://127.0.0.1:8000/health
+      - run: curl --fail --silent http://127.0.0.1:3000/health && curl --fail --silent http://127.0.0.1:3000/sign-in && curl --fail --silent http://127.0.0.1:8000/health
       - if: failure()
         run: docker compose logs
 

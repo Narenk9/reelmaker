@@ -10,4 +10,7 @@ export function supabaseEnv(): [url: string, key: string] {
 }
 
 // No page script needs the session, so none can read it.
-export const cookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === "production" };
+export const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+};

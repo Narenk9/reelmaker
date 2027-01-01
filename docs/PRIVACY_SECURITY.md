@@ -20,7 +20,7 @@ Retention runs as a scheduled job (`retention_sweep`) with an audit entry per de
 - Files API uploads are deleted right after the call.
 
 ## 3. Security controls
-- **Auth:** Supabase Auth (Google OAuth + magic link via custom SMTP, e.g. Resend). Allow-list enforced in the database: a sign-up hook refuses uninvited emails, and `is_allowlisted()` guards every privileged action. No passwords: any sent to the Auth API are dropped. Roles `owner`/`member`.
+- **Auth:** Supabase Auth (Google OAuth + magic link via custom SMTP, e.g. Resend). Allow-list enforced in the database: a sign-up hook refuses uninvited emails, and `is_allowlisted()` guards every read and action except your own profile row, so removing an invite works at once. An account keeps the email it was invited with. No passwords: any sent to the Auth API are dropped. Roles `owner`/`member`.
 - **Row-level security on every table.** Workers use the service role, never exposed to the browser.
 - **Storage:** private R2 bucket. Access only via **short-lived presigned URLs** (PUT for upload parts, GET for previews and exports, ≤ 15 min, export downloads ≤ 1h). Keys are namespaced by `project_id`.
 - **Upload validation:** size and count limits, real-format detection, decoding only in sandboxed workers, ffmpeg/ImageMagick-style inputs never touched by the web tier.

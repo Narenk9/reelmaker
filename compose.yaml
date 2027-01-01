@@ -4,6 +4,10 @@ name: reelmaker
 services:
   web:
     build: { context: ., dockerfile: apps/web/Dockerfile }
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:-http://host.docker.internal:54321}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-set-me}
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["127.0.0.1:3000:3000"]
     read_only: true
     tmpfs: [/tmp, /app/apps/web/.next/cache]

@@ -7,6 +7,8 @@ Migrations, row-level security tests and the local configuration. `make check-db
 2. Invite an address in Studio's SQL editor (http://127.0.0.1:54323): `insert into allowlist (email) values ('you@example.test');`
 3. Run `pnpm --filter web dev` and open http://127.0.0.1:3000. Emails arrive at http://127.0.0.1:54324, not in a real inbox.
 
+The tests expect an empty database: run `supabase db reset` before `supabase test db`.
+
 To make someone the owner: `update profiles set role = 'owner' where email = '…';`
 
 ## Hosted projects

@@ -50,11 +50,26 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select ok(not is_allowlisted(), 'an uninvited user has no access, even with an account');
 
 reset role;
+select throws_ok($$update auth.users set email = 'new@example.test' where email = 'Asha@Example.test'$$,
+  'P0001', null, 'an account keeps the email it was invited with');
+insert into projects (id, owner_id, title) values
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'Trip');
+insert into media_items (project_id, source, kind, filename) values
+  ('10000000-0000-0000-0000-000000000001', 'device', 'photo', 'a.jpg');
+update profiles set role = 'owner' where email = 'asha@example.test';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select is((select count(*)::int from media_items), 1, 'an invited user reads their media');
+select is((select count(*)::int from profiles), 3, 'the owner reads every profile');
+reset role;
 update allowlist set status = 'revoked' where email = 'asha@example.test';
 update allowlist set status = 'invited' where email = 'bo@example.test';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select ok(not is_allowlisted(), 'revoking an invite removes access at once');
+select is_empty('select 1 from projects', 'a revoked user cannot read their projects');
+select is_empty('select 1 from media_items', 'a revoked user cannot read their media');
+select is((select count(*)::int from profiles), 1, 'a revoked owner cannot read other profiles');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select ok(is_allowlisted(), 'inviting someone again restores access');
 reset role;
