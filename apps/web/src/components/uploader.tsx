@@ -1,15 +1,31 @@
 "use client";
 
 import AwsS3 from "@uppy/aws-s3";
-import Uppy from "@uppy/core";
-import { useEffect, useRef, useState } from "react";
-import { addFiles } from "@/app/projects/actions";
+import Uppy, {
+  type Body,
+  type Meta,
+  type UppyEventMap,
+  type UppyFile,
+} from "@uppy/core";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { addFiles, removeFile } from "@/app/projects/actions";
 import { PART_BYTES } from "@/lib/storage/parts";
-import { ACCEPT, fileType, uploadProblem } from "@/lib/uploads";
+import {
+  ACCEPT,
+  fileType,
+  NOT_UPLOADED,
+  UPLOADED,
+  uploadProblem,
+  WAITING,
+} from "@/lib/uploads";
 
 type Row = { id: string; name: string; state: string };
 
-const MAX_TRIES = 5;
+const MAX_TRIES = 5; // For one question to our server.
+// For one file without a new part stored. With growing pauses this is over 3 minutes.
+const MAX_FILE_TRIES = 10;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const isVisibleAndOnline = () => navigator.onLine && !document.hidden;
 
@@ -24,6 +40,15 @@ async function ask(path: string, body: unknown): Promise<Response> {
     if (tries === MAX_TRIES) throw new Error(`No answer from ${path}`);
     await sleep(1000 * tries);
   }
+}
+
+/** Whether a file is safely stored, or undefined if the server can't be reached. */
+async function finished(key: string): Promise<boolean | undefined> {
+  const answer = await ask("/api/uploads/finish", { key }).catch(
+    () => undefined,
+  );
+  // 404 means an earlier try got through, and only its answer was lost.
+  return answer && (answer.ok || answer.status === 404);
 }
 
 function createUppy() {
@@ -49,6 +74,7 @@ export function Uploader({
   projectId: string;
   saved: Row[];
 }) {
+  const router = useRouter();
   const [uppy] = useState(createUppy);
   const [rows, setRows] = useState(saved);
   const [refused, setRefused] = useState<{ name: string; problem: string }[]>(
@@ -56,97 +82,118 @@ export function Uploader({
   );
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const tries = useRef(new Map<string, number>());
 
+  const show = (id: string, state: string) =>
+    setRows((all) =>
+      all.map((row) => (row.id === id ? { ...row, state } : row)),
+    );
+
+  // Uppy holds exactly the unfinished files, each named by its id in our database.
   useEffect(() => {
-    const show = (id: string, state: string) =>
-      setRows((all) =>
-        all.map((row) => (row.id === id ? { ...row, state } : row)),
-      );
-    const unfinished = () => uppy.getFiles().length > 0;
-    let lock: WakeLockSentinel | undefined;
+    const tries = new Map<string, number>();
+    let screenLock: Promise<WakeLockSentinel | undefined> | undefined;
 
-    const offs = [
-      listen("upload-progress", (file, progress) => {
-        if (!file || !progress.bytesTotal) return;
-        tries.current.delete(file.name);
-        show(
-          file.name,
-          `${Math.floor((100 * progress.bytesUploaded) / progress.bytesTotal)}%`,
-        );
-      }),
-      listen("upload-success", async (file) => {
-        if (!file) return;
-        const id = file.name;
-        const done = await ask("/api/uploads/finish", {
-          key: file.meta.key,
-        }).catch(() => null);
-        // 404 means an earlier try got through, and only its answer was lost.
-        const ok = done?.ok || done?.status === 404;
-        show(id, ok ? "Uploaded" : "Not uploaded. Choose it again.");
-        uppy.removeFile(file.id);
-        if (!unfinished()) stop();
-      }),
-      listen("upload-error", async (file) => {
-        if (!file) return;
-        const count = (tries.current.get(file.name) ?? 0) + 1;
-        tries.current.set(file.name, count);
-        show(
-          file.name,
-          count < MAX_TRIES ? "Waiting" : "Not uploaded. Choose it again.",
-        );
-        if (count >= MAX_TRIES) {
-          uppy.removeFile(file.id);
-          tries.current.delete(file.name);
-          if (!unfinished()) stop();
-          return;
-        }
-        await sleep(4000);
-        if (isVisibleAndOnline()) retry(file.id);
-      }),
-    ];
-
-    function listen<
-      K extends "upload-progress" | "upload-success" | "upload-error",
-    >(event: K, handler: Parameters<typeof uppy.on<K>>[1]) {
-      uppy.on(event, handler);
-      return () => uppy.off(event, handler);
+    function keepScreenOn() {
+      screenLock ??= navigator.wakeLock
+        ?.request("screen")
+        .catch(() => undefined);
     }
+    function letScreenSleep() {
+      void screenLock?.then((lock) => lock?.release());
+      screenLock = undefined;
+    }
+
+    /** Checks that the whole file arrived. Asks for as long as there is no answer. */
+    async function finish({ id, name, meta }: UppyFile<Meta, Body>) {
+      show(name, WAITING);
+      const answer = await finished(String(meta.key));
+      if (!uppy.getState().files[id]) return; // Removed in the meantime.
+      if (answer === undefined) {
+        await sleep(10_000);
+        return finish({ id, name, meta } as UppyFile<Meta, Body>);
+      }
+      show(name, answer ? UPLOADED : NOT_UPLOADED);
+      uppy.removeFile(id);
+    }
+    const onProgress: UppyEventMap<Meta, Body>["upload-progress"] = (
+      file,
+      progress,
+    ) => {
+      if (!file || !progress.bytesTotal) return;
+      show(
+        file.name,
+        `${Math.floor((100 * progress.bytesUploaded) / progress.bytesTotal)}%`,
+      );
+    };
+    // Only a stored part counts as getting somewhere. Progress events also come from failed tries.
+    const onPart: UppyEventMap<Meta, Body>["s3-multipart:part-uploaded"] = (
+      file,
+    ) => {
+      tries.delete(file.id);
+    };
+    const onSuccess: UppyEventMap<Meta, Body>["upload-success"] = (file) => {
+      if (file) void finish(file);
+    };
+    const onError: UppyEventMap<Meta, Body>["upload-error"] = async (file) => {
+      if (!file) return;
+      const count = (tries.get(file.id) ?? 0) + 1;
+      tries.set(file.id, count);
+      if (count >= MAX_FILE_TRIES) {
+        show(file.name, NOT_UPLOADED);
+        uppy.removeFile(file.id);
+        return;
+      }
+      show(file.name, WAITING);
+      await sleep(4000 * count);
+      if (isVisibleAndOnline()) retry(file.id);
+    };
+    const onRemoved: UppyEventMap<Meta, Body>["file-removed"] = (file) => {
+      tries.delete(file.id);
+      if (uppy.getFiles().length > 0) return;
+      letScreenSleep();
+      setBusy(false);
+      router.refresh(); // Otherwise the Back button shows the list from before.
+    };
     function retry(id: string) {
       if (uppy.getState().files[id]?.error)
         uppy.retryUpload(id).catch(() => {});
     }
-    function stop() {
-      setBusy(false);
-      lock?.release().catch(() => {});
-      lock = undefined;
-    }
+
     // Phones pause uploads when the page is left, and a lost connection fails them.
-    async function resume() {
-      if (!unfinished() || !isVisibleAndOnline()) return;
+    function resume() {
+      if (document.hidden) letScreenSleep();
+      if (!isVisibleAndOnline() || uppy.getFiles().length === 0) return;
+      keepScreenOn();
       for (const file of uppy.getFiles()) retry(file.id);
-      if (!lock || lock.released) {
-        lock = await navigator.wakeLock
-          ?.request("screen")
-          .catch(() => undefined);
-      }
     }
     function warn(event: BeforeUnloadEvent) {
-      if (unfinished()) event.preventDefault();
+      if (uppy.getFiles().length > 0) event.preventDefault();
     }
-    uppy.on("upload", resume);
+
+    uppy.on("upload", keepScreenOn);
+    uppy.on("upload-progress", onProgress);
+    uppy.on("s3-multipart:part-uploaded", onPart);
+    uppy.on("upload-success", onSuccess);
+    uppy.on("upload-error", onError);
+    uppy.on("file-removed", onRemoved);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
     window.addEventListener("beforeunload", warn);
     return () => {
-      offs.forEach((off) => off());
-      uppy.off("upload", resume);
+      // Leaving the page inside the app. Without this screen nobody would finish the files.
+      uppy.cancelAll();
+      letScreenSleep();
+      uppy.off("upload", keepScreenOn);
+      uppy.off("upload-progress", onProgress);
+      uppy.off("s3-multipart:part-uploaded", onPart);
+      uppy.off("upload-success", onSuccess);
+      uppy.off("upload-error", onError);
+      uppy.off("file-removed", onRemoved);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
       window.removeEventListener("beforeunload", warn);
-      stop();
     };
-  }, [uppy]);
+  }, [uppy, router]);
 
   async function choose(list: FileList) {
     const files = [...list];
@@ -166,8 +213,8 @@ export function Uploader({
       return;
     }
 
-    const added: Row[] = [];
     const problems: typeof refused = [];
+    const ready: (Row & { file: File; key: string })[] = [];
     answers.forEach((answer, i) => {
       const file = files[i]!;
       if ("problem" in answer) {
@@ -176,26 +223,57 @@ export function Uploader({
           problem: uploadProblem(answer.problem),
         });
       } else if (!uppy.getFiles().some((known) => known.name === answer.id)) {
-        // The id is the name Uppy knows, because two files can share a real name.
-        uppy.addFile({
-          name: answer.id,
-          type: fileType(file),
-          data: file,
-          meta: { key: answer.key },
-        });
-        added.push({ id: answer.id, name: file.name, state: "Waiting" });
+        ready.push({ ...answer, file, name: file.name, state: WAITING });
       }
     });
-    const ids = new Set(added.map((row) => row.id));
-    setRows((all) => [...all.filter((row) => !ids.has(row.id)), ...added]);
     setRefused(problems);
+
+    const known = new Set(rows.map((row) => row.id));
+    const ids = new Set(ready.map((row) => row.id));
+    setRows((all) => [
+      ...all.filter((row) => !ids.has(row.id)),
+      ...ready.map(({ id, name, state }) => ({ id, name, state })),
+    ]);
+    await Promise.all(
+      ready.map(async ({ id, key, file }) => {
+        // A file chosen again may have arrived just before the page was closed.
+        if (known.has(id) && (await finished(key))) return show(id, UPLOADED);
+        uppy.addFile({
+          name: id,
+          type: fileType(file),
+          data: file,
+          meta: { key },
+        });
+      }),
+    );
     setBusy(uppy.getFiles().length > 0);
     uppy.upload().catch(() => {});
   }
 
-  const uploaded = rows.filter((row) => row.state === "Uploaded").length;
+  async function remove(id: string) {
+    if (!(await removeFile(id).catch(() => false))) return setFailed(true);
+    setRows((all) => all.filter((row) => row.id !== id));
+    const file = uppy.getFiles().find((known) => known.name === id);
+    if (file) uppy.removeFile(file.id);
+  }
+
+  const uploaded = rows.filter((row) => row.state === UPLOADED).length;
   return (
     <section className="flex flex-col gap-4">
+      <Link
+        className="underline"
+        href="/projects"
+        onNavigate={(event) => {
+          if (
+            busy &&
+            !confirm("Your files are still uploading. Leave anyway?")
+          ) {
+            event.preventDefault();
+          }
+        }}
+      >
+        Your reels
+      </Link>
       <label className="cursor-pointer rounded-lg bg-black p-3 text-center font-medium text-white focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-600">
         Choose photos and videos
         <input
@@ -235,7 +313,18 @@ export function Uploader({
         {rows.map(({ id, name, state }) => (
           <li key={id} className="flex justify-between gap-3 border-b py-2">
             <span className="min-w-0 break-words">{name}</span>
-            <span className="shrink-0 text-right tabular-nums">{state}</span>
+            <span className="flex max-w-[50%] shrink-0 flex-col items-end text-right tabular-nums">
+              {state}
+              {state !== UPLOADED && (
+                <button
+                  className="underline"
+                  aria-label={`Remove ${name}`}
+                  onClick={() => void remove(id)}
+                >
+                  Remove
+                </button>
+              )}
+            </span>
           </li>
         ))}
       </ul>

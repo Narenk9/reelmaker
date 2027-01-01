@@ -31,3 +31,10 @@ export async function addFiles(
   if (error) throw new Error("Could not add the files", { cause: error });
   return data;
 }
+
+/** Takes an unfinished file off the list. Returns whether it is gone. */
+export async function removeFile(media: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_upload", { media });
+  return !error;
+}

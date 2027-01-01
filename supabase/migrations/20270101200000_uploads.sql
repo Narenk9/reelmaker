@@ -34,7 +34,7 @@ begin
     select * into item from public.media_items m
       where m.project_id = project and m.filename = file ->> 'name' and m.bytes = size limit 1;
 
-    if item.status = 'pending' then
+    if item.status = 'pending' and not results @> jsonb_build_array(jsonb_build_object('id', item.id)) then
       results := results || jsonb_build_object('id', item.id, 'key', item.original_key);
     elsif item.id is not null then
       results := results || '{"problem": "already_added"}'::jsonb;
@@ -73,5 +73,17 @@ begin
   update public.projects set last_activity_at = now() where id = project;
 end $$;
 
-revoke execute on function public.add_media(uuid, jsonb), public.finish_upload(uuid) from public, anon;
-grant execute on function public.add_media(uuid, jsonb), public.finish_upload(uuid) to authenticated;
+-- Gives an unfinished file's place back. Anything it left in storage goes with
+-- the project, which is deleted by its whole prefix.
+create function public.remove_upload(media uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.media_items m
+    where m.id = media and m.status = 'pending' and public.is_project_owner(m.project_id);
+  if not found then raise exception 'not_found'; end if;
+end $$;
+
+revoke execute on function public.add_media(uuid, jsonb), public.finish_upload(uuid),
+  public.remove_upload(uuid) from public, anon;
+grant execute on function public.add_media(uuid, jsonb), public.finish_upload(uuid),
+  public.remove_upload(uuid) to authenticated;

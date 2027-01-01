@@ -23,3 +23,7 @@ const PROBLEMS: Record<string, string> = {
 };
 export const uploadProblem = (code: string) =>
   PROBLEMS[code] ?? "Something went wrong.";
+
+export const UPLOADED = "Uploaded";
+export const WAITING = "Waiting";
+export const NOT_UPLOADED = "Not uploaded. Choose it again.";

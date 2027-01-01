@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Uploader } from "@/components/uploader";
+import { NOT_UPLOADED, UPLOADED } from "@/lib/uploads";
 import { createClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -29,13 +29,10 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const saved = media.data!.map(({ id, filename, status }) => ({
     id,
     name: filename,
-    state: status === "pending" ? "Not uploaded. Choose it again." : "Uploaded",
+    state: status === "pending" ? NOT_UPLOADED : UPLOADED,
   }));
   return (
     <>
-      <Link className="underline" href="/projects">
-        Your reels
-      </Link>
       <h1 className="text-2xl font-semibold break-words">
         {project.data.title}
       </h1>

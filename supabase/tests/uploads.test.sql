@@ -43,6 +43,11 @@ select is(add_media('10000000-0000-0000-0000-000000000001', pg_temp.file('empty.
   'empty', 'an empty file is refused');
 select is((select count(*)::int from media_items), 2, 'refused files leave nothing behind');
 
+select is(add_media('10000000-0000-0000-0000-000000000001', pg_temp.file('twin.jpg') || pg_temp.file('twin.jpg')) #>> '{1,problem}',
+  'already_added', 'the same name and size twice in one go is reported, not dropped');
+select lives_ok($$select remove_upload(id) from media_items where filename = 'twin.jpg'$$, 'an unfinished file can be removed');
+select is((select count(*)::int from media_items), 2, 'a removed file no longer counts towards the limits');
+
 -- Limits: 200 files, 4 GB.
 select is((select count(*)::int from jsonb_array_elements(add_media('10000000-0000-0000-0000-000000000002',
     (select jsonb_agg(jsonb_build_object('name', n || '.jpg', 'type', 'image/jpeg', 'bytes', 1)) from generate_series(1, 201) n))) r
@@ -59,6 +64,8 @@ select is(add_media('10000000-0000-0000-0000-000000000001', pg_temp.file('a.jpg'
   'already_added', 'a finished file is not uploaded twice');
 select throws_ok($$select finish_upload(id) from media_items where filename = 'a.jpg'$$, 'P0001', 'not_found',
   'an upload is finished only once');
+select throws_ok($$select remove_upload(id) from media_items where filename = 'a.jpg'$$, 'P0001', 'not_found',
+  'a finished file is not removed this way');
 select throws_ok($$update media_items set original_key = 'x'$$, '42501', null, 'clients cannot change media rows');
 
 select set_config('media.id', (select id::text from media_items where filename = '../../x'), true);
@@ -66,6 +73,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select is_empty('select 1 from media_items', 'another user cannot see the files');
 select throws_ok($$select finish_upload(current_setting('media.id')::uuid)$$, 'P0001', 'not_found',
   'another user cannot finish an upload');
+select throws_ok($$select remove_upload(current_setting('media.id')::uuid)$$, 'P0001', 'not_found',
+  'another user cannot remove a file');
 
 reset role;
 update allowlist set status = 'revoked' where email = 'asha@example.test';
