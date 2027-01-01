@@ -78,6 +78,6 @@ Pass marks tagged **(proposed)** are my suggestions and need the owner's OK.
 SP2, SP3 and SP4 cost nothing and can start first. SP1 needs the Gemini key. SP5 needs SP4's script. SP6 needs R2.
 
 ## Done when
-- [ ] SP1 to SP6 each have a findings page and a stated decision
-- [ ] ADR-0009 names the worker host
-- [ ] Total spend is recorded and ≤ ₹200
+- [x] SP1 to SP6 each have a findings page and a stated decision
+- [x] ADR-0009 names the worker host
+- [x] Total spend is recorded and ≤ ₹200 (₹84; Google Cloud's SP5 charge is still to be confirmed)
