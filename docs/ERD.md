@@ -45,6 +45,8 @@ erDiagram
     uuid owner_id FK
     text title
     text status "draft|ingesting|analyzing|notes_ready|cut_ready|exporting|done|failed|deleted"
+    text error "why the last reel failed"
+    text wanted_reel "only its job may change the status"
     text music_mode "library|upload|platform_sync"
     jsonb brief
     uuid current_version_id FK
@@ -120,7 +122,8 @@ erDiagram
     text error
     numeric window_start_s
     numeric window_end_s
-    text preview_key }
+    text preview_key
+    jsonb user_cuts "null: automatic" }
   MUSIC_ANALYSES { text sha256 PK
     numeric bpm
     jsonb beats
@@ -224,10 +227,11 @@ Additional tables: `song_uploads(audio_key PK, project_id, title, filename, byte
 - Project-scoped tables (`projects`, `media_items`, `media_analyses`, `embeddings`, `faces`, `people`, `audio_sources`, `director_notes`, `story_plans`, `edit_versions`, `renders`, `chat_messages`, `project_events`, `feedback`): **read** only if `projects.owner_id = auth.uid()` (via a join or a security-definer helper `is_project_owner(project_id)`).
 - `library_tracks`: readable by any authenticated, allow-listed user. Writes by owner only.
 - `jobs`, `cost_ledger`, `audit_log`, `segment_cache`, `app_settings`: no client access (service role only). The owner reads them through admin views.
-- `music_analyses`: service role only. The owner of a project with that song sees its length, waveform and possible starts through `song_section()`. Shared across projects by checksum: it contains no personal data, only timing derived from the audio.
+- `music_analyses`: service role only. The owner of a project with that song sees its length, waveform and possible starts through `song_section()`, and the hits in the chosen part through `song_hits()`. Shared across projects by checksum: it contains no personal data, only timing derived from the audio.
 - `share_links`: created by the project owner. Resolved server-side by token hash (no RLS exposure).
 
 ## Invariants
+- `renders` has one row per version, kind and variant.
 - `edit_versions` rows are immutable (a trigger rejects updates) and written only by workers. `story_plan_id` is null for M1's cut, which has no story plan. Undo sets `projects.current_version_id` to an earlier version.
 - Every EDL references only media items of the same project (checked by the solver).
 - `faces`, `people` and cached media analyses never cross projects.

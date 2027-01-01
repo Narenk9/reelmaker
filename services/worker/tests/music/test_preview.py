@@ -38,3 +38,15 @@ def test_the_preview_keeps_the_timing(tmp_path: Path) -> None:
         bad="x",
     )
     assert codec.split() == [b"aac"]
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is not installed")
+def test_a_damaged_song_keeps_the_timing_too(tmp_path: Path) -> None:
+    path = save(song((30, 0.05, 110), (40, 0.5, 220)), tmp_path / "a.mp3")
+    data = bytearray(path.read_bytes())
+    data[200_000:232_000] = bytes(32_000)  # Before the loud part, which starts at 60 s.
+    path.write_bytes(data)
+    make_preview(path, tmp_path / "out")
+    found = [int(np.argmax(np.abs(load_audio(p)) > 0.3)) / SR for p in (path, tmp_path / "out")]
+    assert found[0] < 59.5, "the test has no gap"
+    assert found[0] == pytest.approx(found[1], abs=0.03)

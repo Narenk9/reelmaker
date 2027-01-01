@@ -1,0 +1,226 @@
+"""From a prepared trip and song to two videos: the queue, the database and ffmpeg together."""
+
+import shutil
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import psycopg
+import pytest
+from psycopg.types.json import Jsonb
+
+from reelmaker_worker.jobs import runner
+from reelmaker_worker.jobs.handlers import reel
+from reelmaker_worker.media.tools import BadFile
+from tests.integration.conftest import OWNER, PROJECT, Db, MemoryStorage, as_user
+from tests.media.make import ffmpeg, photo, video
+
+SONG = f"projects/{PROJECT}/audio/song"
+ROOT = f"projects/{PROJECT}/"
+
+
+@pytest.fixture(autouse=True)
+def trip(db: Db, project: None, storage: MemoryStorage, tmp_path: Path) -> None:
+    """Three photos, a clip, and a song with a beat every half second."""
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    for n in range(3):
+        add(db, storage, photo(tmp_path / f"{n}.jpg", size=(300 + n, 400)))
+    add(db, storage, video(tmp_path / "3.mp4", seconds=4))
+
+    ffmpeg("-f", "lavfi", "-i", "sine=duration=80", tmp_path / "song.mp3")
+    storage.files[SONG] = (tmp_path / "song.mp3").read_bytes()
+    beats = [n / 2 for n in range(160)]
+    hits = [
+        {"time_s": t, "kind": "beat" if n % 4 else "downbeat", "strength": 1, "brightness": 1}
+        for n, t in enumerate(beats)
+    ]
+    db.execute("delete from music_analyses where sha256 = 'song'")
+    db.execute(
+        "insert into music_analyses"
+        "  (sha256, bpm, beats, downbeats, sections, energy, candidate_windows)"
+        " values ('song', 120, %s, %s, '[]', %s, '[]')",
+        (Jsonb(beats), Jsonb(beats[::4]), Jsonb(hits)),
+    )
+    db.execute(
+        "insert into audio_sources"
+        "  (project_id, kind, audio_key, sha256, status, window_start_s, window_end_s)"
+        " values (%s, 'platform_sync', %s, 'song', 'analyzed', 10, 70)",
+        (PROJECT, SONG),
+    )
+
+
+def add(db: Db, storage: MemoryStorage, path: Path) -> None:
+    media, kind = uuid4(), "video" if path.suffix == ".mp4" else "photo"
+    storage.files[f"{ROOT}proxies/{media}"] = path.read_bytes()
+    db.execute(
+        "insert into media_items"
+        "  (id, project_id, source, kind, filename, sha256, duration_s, proxy_key, status)"
+        " values (%s, %s, 'device', %s, %s, %s, %s, %s, 'ingested')",
+        (
+            *(media, PROJECT, kind, path.name, path.name),
+            *(4 if kind == "video" else None, f"{ROOT}proxies/{media}"),
+        ),
+    )
+
+
+def ask(db: Db) -> None:
+    with as_user(db, OWNER):
+        db.execute("select make_reel(%s)", (PROJECT,))
+
+
+def one(db: Db, query: str) -> tuple[Any, ...]:
+    row = db.execute(query).fetchone()  # pyright: ignore[reportArgumentType, reportCallIssue]
+    assert row
+    return row
+
+
+def stored(storage: MemoryStorage, folder: str) -> list[str]:
+    return sorted(key for key in storage.files if key.startswith(f"{ROOT}{folder}/"))
+
+
+def test_a_trip_becomes_two_videos(db: Db, storage: MemoryStorage) -> None:
+    ask(db)
+    ask(db)
+    assert one(db, "select count(*) from jobs") == (1,), "asking twice makes one reel"
+    assert one(db, "select status from projects") == ("exporting",)
+    assert runner.drain(db, storage, "w1") == 1
+    assert one(db, "select status from projects") == ("done",)
+
+    version, edl = one(
+        db, "select v.id, v.edl from projects p join edit_versions v on v.id = current_version_id"
+    )
+    rows = db.execute("select variant, status, video_key, duration_s::float, bytes from renders")
+    made = {row[0]: row[1:] for row in rows}
+    assert set(made) == {"with_audio", "no_audio"}
+    for variant, (status, key, duration, size) in made.items():
+        assert (status, key) == ("done", f"{ROOT}renders/{version}/reel_{variant}.mp4")
+        assert duration == edl["duration"]
+        assert size == len(storage.files[key])
+        assert storage.types[key] == "video/mp4"
+    assert len(stored(storage, "segments")) == len(edl["slots"])
+
+
+def test_the_users_cuts_are_used_and_the_rest_is_reused(db: Db, storage: MemoryStorage) -> None:
+    ask(db)
+    runner.drain(db, storage, "w1")
+    first = one(db, "select current_version_id from projects")
+    before = set(stored(storage, "segments"))
+
+    # The first cut stays, and a new one follows it.
+    cut = one(db, "select (edl #>> '{slots,0,end}')::float from edit_versions")[0]
+    db.execute("update audio_sources set user_cuts = %s", (Jsonb([10 + cut, 10.5 + cut]),))
+    ask(db)
+    runner.drain(db, storage, "w1")
+    assert one(db, "select count(*) from edit_versions") == (2,)
+    edl = one(db, "select edl from edit_versions where version_no = 2")[0]
+    assert {cut, cut + 0.5} <= {slot["end"] for slot in edl["slots"]}
+    added = set(stored(storage, "segments")) - before
+    assert 0 < len(added) < len(edl["slots"])
+
+    db.execute("update audio_sources set user_cuts = null")
+    writes = storage.writes
+    ask(db)
+    assert runner.drain(db, storage, "w1") == 1
+    assert one(db, "select status, current_version_id from projects") == ("done", *first)
+    assert storage.writes == writes, "an earlier choice brings its videos back"
+
+
+def test_a_worker_that_stops_halfway_leaves_no_second_copy(
+    db: Db, storage: MemoryStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def crash(*_: object) -> None:
+        raise ConnectionError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(reel, "add_song", crash)
+        ask(db)
+        runner.drain(db, storage, "w1")
+    assert one(db, "select status from projects") == ("exporting",)
+    writes = storage.writes
+    db.execute("update jobs set run_after = now()")
+    runner.drain(db, storage, "w2")
+    assert one(db, "select status from projects") == ("done",)
+    assert storage.writes == writes + 2, "the segments come from the cache"
+    assert one(db, "select count(*) from edit_versions") == (1,)
+    assert one(db, "select count(*) from renders") == (2,)
+
+
+def test_a_reel_that_keeps_failing_says_so(db: Db, storage: MemoryStorage) -> None:
+    storage.broken = True
+    ask(db)
+    for _ in range(5):
+        db.execute("update jobs set run_after = now() where status = 'queued'")
+        runner.drain(db, storage, "w1")
+    assert one(db, "select status, error from projects") == ("failed", "gave_up")
+    storage.broken = False
+    ask(db)
+    runner.drain(db, storage, "w1")
+    assert one(db, "select status, error from projects") == ("done", None)
+
+
+def test_only_the_last_reel_asked_for_counts(
+    db: Db, storage: MemoryStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The user changes their cuts while a reel is being made."""
+    join = reel.join
+
+    def change_meanwhile(*args: Any) -> None:
+        join(*args)
+        monkeypatch.setattr(reel, "join", join)
+        db.execute("update audio_sources set user_cuts = '[12, 13]'")
+        ask(db)
+
+    monkeypatch.setattr(reel, "join", change_meanwhile)
+    ask(db)
+    queue = runner.JobQueue(db)
+    job = queue.claim("w1")
+    assert job
+    reel.make_reel(job.payload, db, storage)
+    queue.succeed(job)
+    assert one(db, "select status, current_version_id from projects") == ("exporting", None)
+    runner.drain(db, storage, "w1")
+    edl = one(
+        db, "select v.edl from projects p join edit_versions v on v.id = p.current_version_id"
+    )[0]
+    assert one(db, "select status from projects") == ("done",)
+    assert {2, 3} <= {slot["end"] for slot in edl["slots"]}
+
+
+def test_a_failed_reel_leaves_the_earlier_one(
+    db: Db, storage: MemoryStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def bad(*_: object) -> None:
+        raise BadFile("render_failed")
+
+    ask(db)
+    runner.drain(db, storage, "w1")
+    first = one(db, "select current_version_id from projects")
+    db.execute("update audio_sources set user_cuts = '[12, 13]'")
+    monkeypatch.setattr(reel, "add_song", bad)
+    ask(db)
+    assert runner.drain(db, storage, "w1") == 1
+    found = one(db, "select status, error, current_version_id from projects")
+    assert found == ("failed", "render_failed", *first), "at once, without trying again"
+
+
+def test_too_little_media_is_explained(db: Db, storage: MemoryStorage) -> None:
+    db.execute("update media_items set status = 'skipped' where kind = 'photo'")
+    db.execute("update media_items set duration_s = 0.2")
+    ask(db)
+    runner.drain(db, storage, "w1")
+    assert one(db, "select status, error from projects") == ("failed", "too_little_media")
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("update media_items set status = 'uploaded' where filename = '0.jpg'", "still_preparing"),
+        ("update media_items set status = 'skipped'", "no_media"),
+        ("update audio_sources set status = 'uploaded'", "no_song"),
+    ],
+)
+def test_it_waits_until_everything_is_there(db: Db, change: str, reason: str) -> None:
+    db.execute(change)  # pyright: ignore[reportArgumentType, reportCallIssue]
+    with pytest.raises(psycopg.errors.RaiseException, match=reason):
+        ask(db)

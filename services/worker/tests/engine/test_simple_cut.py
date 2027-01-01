@@ -229,6 +229,61 @@ def test_one_long_clip_and_some_blinks_still_make_a_reel() -> None:
     assert edl.duration == 4
 
 
+def cuts_of(edl: EDL) -> list[float]:
+    return [round(s.end + edl.music.start_s, 2) for s in edl.slots]
+
+
+def test_the_users_cuts_are_kept() -> None:
+    tapped = [30.5, 31, 32.25, 33.5, 33.84, 35, 36.75]
+    tapped += [38 + n for n in range(52)]
+    edl = simple_cut(photos(100), *song(), "song", tapped)
+    assert cuts_of(edl) == pytest.approx([*tapped, 90], abs=0.021)
+
+
+def test_gaps_between_the_users_cuts_are_filled() -> None:
+    edl = simple_cut(photos(100), *song(), "song", [31.1, 45.3, 60.2])
+    made = cuts_of(edl)
+    assert all(min(abs(c - t) for c in made) < 0.02 for t in (31.1, 45.3, 60.2))
+    assert edl.duration == 60
+
+
+@settings(deadline=None, max_examples=150)
+@given(
+    tapped=st.lists(st.floats(25, 95), max_size=180),
+    bpm=st.floats(60, 190),
+    count=st.integers(3, 200),
+)
+def test_any_taps_give_a_reel_that_keeps_the_rules(
+    tapped: list[float], bpm: float, count: int
+) -> None:
+    music, window = song(bpm)
+    edl = simple_cut(photos(count), music, window, "song", tapped)
+    assert all(1 / 3 - 1e-4 <= s.end - s.start <= 2 + FRAME for s in edl.slots)
+    assert lands_on(edl.duration, [d - window.start_s for d in music.downbeats])
+    if count == 200:
+        assert edl.duration > 60 - 4 * 60 / bpm - FRAME
+
+
+def test_too_few_moments_still_keep_the_users_first_cuts() -> None:
+    off_bar = [30.5 + n for n in range(60)]  # Beats 2 and 4, so never where a reel can end.
+    edl = simple_cut(photos(30), *song(), "song", off_bar)
+    assert edl.duration == 28
+    assert cuts_of(edl)[:-1] == pytest.approx(off_bar[:28], abs=0.021)
+
+
+@pytest.mark.parametrize("bpm", [60, 100, 120, 140])
+@pytest.mark.parametrize("seconds", [0.7, 0.8, 1.1])
+def test_taps_dont_shorten_a_trip_of_short_clips(bpm: float, seconds: float) -> None:
+    clips = [video(f"v{n}", seconds) for n in range(200)]
+    music, window = song(bpm)
+    beats = [b for b in music.beats if window.start_s + 1 < b < window.end_s - 1]
+    tapped = beats[::3]
+    edl = simple_cut(clips, music, window, "song", tapped)
+    assert edl.duration > 60 - 4 * 60 / bpm - FRAME
+    kept = sum(min(abs(c - t) for c in cuts_of(edl)) < 0.02 for t in tapped)
+    assert kept >= 0.9 * len(tapped)
+
+
 def test_golden_reel() -> None:
     lengths = [None, None, 3.2, None, 12, 0.9, None, None, 1.4, 30, None, 2.1]
     moments = [

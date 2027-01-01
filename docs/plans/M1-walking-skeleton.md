@@ -87,21 +87,25 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [ ] Try it on a real phone (slice 11)
 
 ### 7c. Tap your own cuts
-**Files:** `apps/web/src/components/cut-tapper.tsx`, a migration for the cuts, `engine/simple_cut.py`
-**Produces:** optional tapped cuts that the cutter keeps
-- [ ] Tap cuts while the song plays: a large tap area on phones, the space bar on computers. Undo, clear and play back with the cuts shown
-- [ ] Taps are corrected for reaction and speaker delay, which Bluetooth makes longer, and keep the limits of 1/3s and 2s
+**Files:** `supabase/migrations/20270101700000_user_cuts.sql`, `apps/web/src/components/cut-tapper.tsx`, `lib/cuts.ts`, `engine/simple_cut.py`
+**Produces:** `choose_cuts(project, key, start_s, cuts)`, and `simple_cut(…, user_cuts)`. Slice 8 passes `audio_sources.user_cuts` to it
+- [x] Tap cuts while the song plays: a large tap area on phones, the space bar on computers. Redo 5 seconds, start over, and watch the cuts
+- [x] Taps are corrected for the delay they share (reaction, and wireless headphones), and moved onto the hit they were for
+- [x] The cutter keeps them, and fills gaps of more than 2s. They are at least 1/3s apart
+- [x] Another user can't see or change them. Another song or part starts without cuts
 - [ ] Try it on a real phone (slice 11)
 
 ### 8. Render and export
-**Files:** `reelmaker_worker/media/render.py`, `jobs/handlers/render.py`, `tests/media/test_render.py`
-**Consumes:** `EDL`. **Produces:** the `Renderer` port with its ffmpeg adapter, `render_segment(spec: SegmentSpec) -> StorageKey` and `assemble(edl, variant, quality) -> StorageKey`
-- [ ] Tests with `ffprobe`: 1080×1920, H.264, AAC, faststart, duration within one frame of the EDL, loudness −14 LUFS ±1 in the video with audio; the other has no audio track, and both have identical pictures; an unchanged segment comes from the cache
-- [ ] Implement with a centre crop. Smart crop is M2
+**Files:** `supabase/migrations/20270101800000_make_reel.sql`, `reelmaker_worker/media/render.py`, `jobs/handlers/reel.py`, `tests/media/test_render.py`, `tests/integration/test_reel.py`, `supabase/tests/reel.test.sql`
+**Consumes:** `simple_cut` and `audio_sources.user_cuts`. **Produces:** `make_reel(project)`, a new `edit_versions` row, and two `renders` rows with their `video_key`. `projects.status` goes from `exporting` to `done`, or to `failed` with `projects.error` (`too_little_media`, `render_failed`, `gave_up`)
+- [x] Tests with `ffprobe`: 1080×1920, H.264, AAC, faststart, duration within one frame of the EDL, loudness −14 LUFS ±1 in the video with audio; the other has no audio track, and both have identical pictures; an unchanged segment comes from the cache
+- [x] Tests: asking twice makes one reel; a worker that stops halfway leaves no second copy; another user can't make it; going back to earlier choices brings that reel back
+- [x] Implement with a centre crop. Smart crop is M2
 
 ### 9. Progress and download
 **Files:** `apps/web/src/app/projects/[id]/`, `apps/web/src/lib/events.ts`
 - [ ] Tests: another user receives no events; reloading the page restores progress; skipped and failed files are listed by name with a reason, and can be removed (until then they show as "Uploaded")
+- [ ] "Make my reel" says how many files are still uploading or could not be used. `make_reel` leaves those out, and refuses only while files are being prepared
 - [ ] Implement Realtime progress, the player, "Save video" for both exports, and the card with the song title and start time
 
 ### 10. Retention and deletion

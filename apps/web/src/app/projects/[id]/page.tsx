@@ -24,7 +24,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     supabase
       .from("audio_sources")
       .select(
-        "title:platform_song_title, status, error, start:window_start_s, end:window_end_s, preview:preview_key",
+        "title:platform_song_title, status, error, start:window_start_s, end:window_end_s, preview:preview_key, cuts:user_cuts",
       )
       .eq("project_id", id)
       .maybeSingle(),

@@ -54,6 +54,8 @@ The OAuth app stays in **testing mode with ≤ 100 test users** (invited friends
 - audio: music window + kept clip audio, ducked (`sidechaincompress`), fades, `loudnorm` to −14 LUFS
 - output: **1080×1920, 30 fps (60 if most sources are 60), H.264 High, ~12–16 Mbps, AAC 320k, `+faststart`**
 
+**In M1:** centre crop, photos stand still, no transitions or text, always 30 fps. Segments are joined without encoding them again, which saved about two minutes in [SP4](spikes/SP4.md); transitions and text will have to be drawn inside segments or need a second encode. Loudness is measured once, then set with one volume change and a peak limiter.
+
 **Preview:** the same pipeline at 480×854, fast preset. Segments cached separately per quality.
 
 **Cover frame:** the director picks the best frame (highest moment score with faces) → JPG.

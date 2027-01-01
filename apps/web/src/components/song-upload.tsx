@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { finishSong, startSong } from "@/app/projects/actions";
-import { type Song, songProblem, songState } from "@/lib/songs";
+import { cutsState, type Song, songProblem, songState } from "@/lib/songs";
 
 const MAX_TRIES = 10; // For one step. With growing pauses this is over 3 minutes.
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -92,12 +92,21 @@ export function SongUpload({
       {usable && !replacing ? (
         <div className="flex flex-col items-start gap-3">
           {song.preview && (
-            <Link
-              href={`/projects/${projectId}/song`}
-              className="w-full rounded-lg border p-3 text-center font-medium"
-            >
-              Choose another part
-            </Link>
+            <>
+              <Link
+                href={`/projects/${projectId}/song`}
+                className="w-full rounded-lg border p-3 text-center font-medium"
+              >
+                Choose another part
+              </Link>
+              <p>{cutsState(song.cuts)}</p>
+              <Link
+                href={`/projects/${projectId}/cuts`}
+                className="w-full rounded-lg border p-3 text-center font-medium"
+              >
+                {song.cuts ? "Change your cuts" : "Tap your own cuts"}
+              </Link>
+            </>
           )}
           <button className="underline" onClick={() => setReplacing(true)}>
             Choose another song
