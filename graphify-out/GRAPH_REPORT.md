@@ -1,17 +1,17 @@
 # Graph Report - reel_maker  (2027-01-01)
 
 ## Corpus Check
-- 140 files · ~38,422 words
+- 145 files · ~40,405 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 12, .example 1, .csv 1)
 
 ## Summary
-- 857 nodes · 1184 edges · 84 communities (61 shown, 23 thin omitted)
-- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.87)
+- 916 nodes · 1354 edges · 88 communities (64 shown, 24 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 24 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d360697f`
+- Built from commit: `3a71a4d5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -30,7 +30,7 @@
 - BUDGET (₹3,000/month cap; ~₹88/USD; researched 2026-12-30, verify)
 - schemas/package.json
 - 0013-visual-vocabulary.md
-- M1-walking-skeleton.md
+- ADR-0029: A shorter reel when the media can't fill 60 seconds
 - AI MODELS
 - PRD: reelmaker v1
 - updates
@@ -71,7 +71,7 @@
 - ADR-0004: Fast first cut + chat refinement + optional director's notes
 - ADR-0005: Media sources: device, then Google Drive, then Google Photos
 - graphify
-- docs/README.md
+- CONTEXT.md
 - ADR-0007: Three music modes, one pipeline; library default; no manual BPM
 - test_purity.py
 - ARCHITECTURE.md
@@ -80,6 +80,7 @@
 - ADR-0025: A quick review of the AI's suggested moments before the first cut
 - UX: screens and interactions (mobile-first)
 - web/package.json
+- docs/README.md
 - vitest
 - scripts
 - health.test.ts
@@ -87,6 +88,9 @@
 - pg_temp.file
 - eslint-config-next
 - ADR-0026: Our own section finder replaces All-In-One
+- test_queue.py
+- ci.yml
+- ERD.md
 
 ## God Nodes (most connected - your core abstractions)
 1. `createClient()` - 23 edges
@@ -94,47 +98,47 @@
 3. `Uploader()` - 19 edges
 4. `next` - 18 edges
 5. `compilerOptions` - 17 edges
-6. `public.profiles` - 13 edges
-7. `with` - 12 edges
-8. `find_problems()` - 11 edges
-9. `web` - 9 edges
-10. `public.edit_versions` - 9 edges
+6. `JobQueue` - 14 edges
+7. `claim()` - 14 edges
+8. `test_a_worker_that_lost_its_job_cannot_change_it()` - 13 edges
+9. `public.profiles` - 13 edges
+10. `add()` - 12 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Home()` --calls--> `isInvited()`  [EXTRACTED]
-  apps/web/src/app/page.tsx → apps/web/src/lib/invite.ts
-- `Project()` --calls--> `Uploader()`  [EXTRACTED]
-  apps/web/src/app/projects/[id]/page.tsx → apps/web/src/components/uploader.tsx
-- `addFiles()` --calls--> `createClient()`  [EXTRACTED]
-  apps/web/src/app/projects/actions.ts → apps/web/src/lib/supabase/server.ts
-- `removeFile()` --calls--> `createClient()`  [EXTRACTED]
-  apps/web/src/app/projects/actions.ts → apps/web/src/lib/supabase/server.ts
-- `remove()` --calls--> `removeFile()`  [EXTRACTED]
-  apps/web/src/components/uploader.tsx → apps/web/src/app/projects/actions.ts
+- `claim()` --uses--> `Job`  [INFERRED]
+  services/worker/tests/integration/test_queue.py → services/worker/reelmaker_worker/jobs/queue.py
+- `claim()` --uses--> `JobQueue`  [INFERRED]
+  services/worker/tests/integration/test_queue.py → services/worker/reelmaker_worker/jobs/queue.py
+- `test_a_claimed_job_carries_its_work_and_can_succeed()` --uses--> `JobQueue`  [INFERRED]
+  services/worker/tests/integration/test_queue.py → services/worker/reelmaker_worker/jobs/queue.py
+- `test_a_worker_that_lost_its_job_cannot_change_it()` --uses--> `JobQueue`  [INFERRED]
+  services/worker/tests/integration/test_queue.py → services/worker/reelmaker_worker/jobs/queue.py
+- `test_an_empty_queue_gives_nothing()` --uses--> `JobQueue`  [INFERRED]
+  services/worker/tests/integration/test_queue.py → services/worker/reelmaker_worker/jobs/queue.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (84 total, 23 thin omitted)
+## Communities (88 total, 24 thin omitted)
 
 ### Community 0 - "UX: screens and interactions (mobile-first)"
 Cohesion: 0.07
 Nodes (17): accepted(), both(), either(), term(), problem(), web_packages(), content_problem(), find_problems() (+9 more)
 
 ### Community 1 - "20261231000000_initial_schema.sql"
-Cohesion: 0.07
-Nodes (44): edit_versions_immutable, public.allowlist, public.app_settings, public.audio_sources, public.audit_log, public.chat_messages, public.cost_ledger, public.dead_letters (+36 more)
+Cohesion: 0.06
+Nodes (45): edit_versions_immutable, public.allowlist, public.app_settings, public.audio_sources, public.audit_log, public.chat_messages, public.cost_ledger, public.dead_letters (+37 more)
 
 ### Community 2 - "with"
-Cohesion: 0.05
-Nodes (51): concurrency, cancel-in-progress, group, runs-on, steps, timeout-minutes, runs-on, steps (+43 more)
+Cohesion: 0.08
+Nodes (38): runs-on, steps, timeout-minutes, runs-on, steps, timeout-minutes, runs-on, steps (+30 more)
 
 ### Community 3 - "ARCHITECTURE"
 Cohesion: 0.17
 Nodes (12): 1. Principles, 2. Components and deployment, 3.1 Upload → analysis → director's notes, 3.2 First cut, 3.3 Refinement, 3.4 Export, 3. Key flows, 4. Repository layout (monorepo) (+4 more)
 
 ### Community 4 - "sp3-faces/run.py"
-Cohesion: 0.20
+Cohesion: 0.21
 Nodes (5): render(), Act, test_act_rejects_a_share_outside_the_reel(), test_act_rejects_unknown_fields_such_as_timings(), test_schema_export_is_deterministic_and_contains_every_model()
 
 ### Community 5 - "ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)"
@@ -173,9 +177,9 @@ Nodes (12): devDependencies, json-schema-to-typescript@16.0.0, exports, name, pr
 Cohesion: 0.50
 Nodes (3): ADR-0013: Five-part brief and a small v1 visual vocabulary, Consequences, Decision
 
-### Community 14 - "M1-walking-skeleton.md"
-Cohesion: 0.15
-Nodes (8): ADR-0029: A shorter reel when the media can't fill 60 seconds, Consequences, Context, Decision, ERD: Supabase Postgres schema, Invariants, RLS policies (summary), RISKS
+### Community 14 - "ADR-0029: A shorter reel when the media can't fill 60 seconds"
+Cohesion: 0.40
+Nodes (4): ADR-0029: A shorter reel when the media can't fill 60 seconds, Consequences, Context, Decision
 
 ### Community 15 - "AI MODELS"
 Cohesion: 0.29
@@ -230,8 +234,8 @@ Cohesion: 0.29
 Nodes (7): AI, Dev methodology and agent context, Infrastructure, Music and editing references, Music licensing, RESOURCES (verify licences and activity before depending), Vision models (CPU)
 
 ### Community 30 - "uploader.tsx"
-Cohesion: 0.09
-Nodes (38): POST(), POST(), addFiles(), removeFile(), ask(), createUppy(), finished(), isVisibleAndOnline() (+30 more)
+Cohesion: 0.08
+Nodes (39): POST(), POST(), addFiles(), removeFile(), Project(), ask(), createUppy(), finished() (+31 more)
 
 ### Community 31 - "MUSIC"
 Cohesion: 0.33
@@ -287,7 +291,7 @@ Nodes (5): Consequences, Method, Not tested, Results, SP6 findings: uploads from
 
 ### Community 48 - "createClient"
 Cohesion: 0.07
-Nodes (40): react@19.3.1, @supabase/ssr@0.12.7, confirmLink(), emailLink(), signInWithGoogle(), signOut(), GET(), SignIn() (+32 more)
+Nodes (39): react@19.3.1, @supabase/ssr@0.12.7, confirmLink(), emailLink(), signInWithGoogle(), signOut(), GET(), SignIn() (+31 more)
 
 ### Community 59 - "Supabase"
 Cohesion: 0.50
@@ -361,25 +365,37 @@ Nodes (3): config, eslint-config-next@16.5.3, eslint-config-next
 Cohesion: 0.50
 Nodes (4): ADR-0026: Our own section finder replaces All-In-One, Consequences, Context, Decision
 
+### Community 84 - "test_queue.py"
+Cohesion: 0.12
+Nodes (20): Job, JobQueue, sweep(), SweepResult, add(), claim(), connect(), db() (+12 more)
+
+### Community 85 - "ci.yml"
+Cohesion: 0.14
+Nodes (13): concurrency, cancel-in-progress, group, env, AI_PROVIDER, name, on, pull_request (+5 more)
+
+### Community 86 - "ERD.md"
+Cohesion: 0.50
+Nodes (3): ERD: Supabase Postgres schema, Invariants, RLS policies (summary)
+
 ## Knowledge Gaps
-- **3 isolated node(s):** `uv`, `GRAPHIFY_QUERY_LOG_DISABLE`, `reelmaker-worker`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 436 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **23 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **3 isolated node(s):** `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv`
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 459 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **24 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `next` connect `createClient` to `uploader.tsx`, `web/package.json`, `vitest`, `privacy/page.tsx`?**
-  _High betweenness centrality (0.016) - this node is a cross-community bridge._
+  _High betweenness centrality (0.014) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `Uploader()` (e.g. with `createUppy()` and `keepScreenOn()`) actually correct?**
   _`Uploader()` has 4 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `uv`, `GRAPHIFY_QUERY_LOG_DISABLE`, `reelmaker-worker` to the rest of the system?**
+- **What connects `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv` to the rest of the system?**
   _3 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `UX: screens and interactions (mobile-first)` be split into smaller, more focused modules?**
   _Cohesion score 0.07137254901960784 - nodes in this community are weakly interconnected._
-- **Why does `M1 walking skeleton implementation plan` connect `Slices` to `M1-walking-skeleton.md`?**
-  _High betweenness centrality (0.015) - this node is a cross-community bridge._
+- **Why does `M1 walking skeleton implementation plan` connect `Slices` to `docs/README.md`?**
+  _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `20261231000000_initial_schema.sql` be split into smaller, more focused modules?**
-  _Cohesion score 0.07078039927404718 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.061507936507936505 - nodes in this community are weakly interconnected._
 - **Should `with` be split into smaller, more focused modules?**
-  _Cohesion score 0.05203619909502263 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07823613086770982 - nodes in this community are weakly interconnected._
