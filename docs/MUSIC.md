@@ -16,13 +16,14 @@ AudioSource { kind: library | upload | platform_sync, file, license, credit_text
 ```
 | Mode | Who provides the file | Export | Extra |
 |---|---|---|---|
-| **A Library (default)** | curated catalogue | `reel.mp4` **with audio** | credit line copied to clipboard (if required) |
+| **A Library** (optional, M4) | curated catalogue | `reel.mp4` **with audio** | credit line copied to clipboard (if required) |
 | **B Own file** | user upload + rights checkbox | `reel.mp4` with audio | copyright warning |
-| **C Platform sync** | user upload **for analysis** + rights checkbox + song title | **`reel_with_audio.mp4` + `reel_no_audio.mp4`** | card: "In Instagram/YouTube add '<song>', set start to **m:ss**" (= window start) |
+| **C Platform sync (default)** [ADR-0030](adr/0030-own-song-first.md) | user upload **for analysis** + rights checkbox + song title | **`reel_with_audio.mp4` + `reel_no_audio.mp4`** | card: "In Instagram/YouTube add '<song>', set start to **m:ss**" (= window start) |
 
 The **with-audio file in mode C** is useful for previews and sharing on WhatsApp. The same warning applies as in mode B. Recommend posting the no-audio version and adding the song in the app.
 
 ## 3. Library catalogue
+- Optional, M4. Tracks are added only if the owner likes them.
 - **20–30 hand-curated tracks** across moods (cinematic, upbeat, nostalgic, chill, romantic). No external API integration.
 - Each track stores: title, artist, source URL, licence type, **credit text**, a **saved copy of the licence page** (PDF or screenshot in R2), audio file, sha256, mood tags. **Analysed offline** at curation time.
 - Yearly licence re-check. A track can be deactivated instantly (`active=false`).

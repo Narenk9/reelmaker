@@ -9,7 +9,7 @@ Status: **design complete (2026-12-30); M0 in progress.**
 ## The product in 30 seconds
 1. Sign in (Google or magic link; invite-only).
 2. Bring media: upload from the device, or pick from **Google Drive** / **Google Photos**.
-3. Pick a song (a royalty-free library by default) and answer a 5-part brief (mood, story style, who to feature, pacing, anything else).
+3. Add your song (you get one video with it and one without, ready for Instagram's own music) and answer a 5-part brief (mood, story style, who to feature, pacing, anything else).
 4. Optional **director's notes**: "I found 4 people (who's who?), 3 places, best moments: sunset, boat ride. Plan: arrival → adventure → sunset finale." Tweak it or skip.
 5. Get a **first cut in about a minute**. Refine with **plain sentences** ("make the beach part longer") or by **dragging a photo into the story strip**. Every change is a new version, with undo and A/B comparison.
 6. **Export**: 1080×1920 MP4 (with or without audio depending on the music mode), a cover frame, and a credit line. Share via the phone's share sheet.

@@ -15,7 +15,7 @@ Each milestone is a thin end-to-end slice you can demo, built test-first.
 
 ## M1: Walking skeleton (~2–3 weeks)
 - Invite-only sign-in (Google + magic link), allow-list, profiles/roles, RLS.
-- Device upload → ingest (proxies, thumbs, EXIF strip) → **dumb beat-synced cut** (chronological, cut on downbeats, no AI) with a library track → 1080p export → download.
+- Device upload → ingest (proxies, thumbs, EXIF strip) → **dumb beat-synced cut** (chronological, cut on downbeats, no AI) to the user's own song → **two 1080p exports, with and without audio**, and a start time card ([ADR-0030](adr/0030-own-song-first.md)) → download.
 - Privacy basics: consent checkbox, 7-day media deletion, delete project and account, a short privacy page. M6 hardens and audits them.
 - Jobs queue + dispatcher + sweeper. Realtime progress. Sentry. Structured logs.
 - **Exit:** a friend can make a (basic) reel end to end on a phone. E2E test green.
@@ -35,7 +35,7 @@ Each milestone is a thin end-to-end slice you can demo, built test-first.
 
 ## M4: Polish + music modes (~3 weeks)
 - Looks (LUT presets + normalisation), transitions at section changes, speed ramps and slow motion, stabilisation, parallax photos, titles and captions (ASS), HDR tonemapping, clip-audio keep + ducking, loudness.
-- Music modes **A/B/C** with export variants, credit line, start-offset card, cover frame. Library catalogue (20–30 tracks) + licence snapshots.
+- The remaining music modes (own file; an optional library with licence snapshots and a credit line), cover frame.
 - **Exit:** reels you'd actually post. Quality metrics at target.
 
 ## M5: Import sources (~2 weeks)

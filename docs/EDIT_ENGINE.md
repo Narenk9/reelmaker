@@ -72,7 +72,7 @@ class Slot(BaseModel):
 
 class EDL(BaseModel):
     schema: Literal["edl@1"]
-    duration: float               # 60.0
+    duration: float               # ≤ 60.0, ends on a downbeat
     music: MusicRef               # audio source + window
     look: LookSpec
     slots: list[Slot]
@@ -115,5 +115,5 @@ All chat requests and gestures become a list of `EditOp`s, validated against the
 
 ## 6. Tests
 - **Golden EDLs:** fixture analyses + music analysis + plan → expected EDL (snapshot), with an assertion that every cut is on a beat (±1 frame).
-- **Property tests (hypothesis):** durations sum to 60s; no slot outside the window; pins preserved after any op; photos ≤ 2s; no duplicate media in adjacent slots; determinism given a seed.
+- **Property tests (hypothesis):** durations sum to the reel length, which is 60s, or less when media runs out (ADR-0029); no slot outside the window; pins preserved after any op; photos ≤ 2s; no duplicate media in adjacent slots; determinism given a seed.
 - **Op tests:** each op applied to a fixture version → only the expected slots change.

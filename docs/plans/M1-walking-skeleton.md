@@ -17,9 +17,9 @@
 SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can start before them.
 
 ## Questions for the owner
-1. **Too little media:** what should M1 do when the media can't fill 60s? I suggest a shorter reel ending on a downbeat, with a note in the UI. (OQ-8)
-2. **First library track:** which song? It must be at least 60s long, and I need its licence page saved.
-3. **Wording:** the consent text and privacy page need your approval before they ship.
+1. **Too little media:** answered. The reel is shorter, ends on a downbeat and the UI says why ([ADR-0029](../adr/0029-shorter-reel.md)). The shortest allowed length is still open.
+2. **First library track:** not needed. M1 uses the user's own song with two exports ([ADR-0030](../adr/0030-own-song-first.md)).
+3. **Wording:** the consent text, the minimum age of 18 and the privacy page are approved. Still needed: a contact email, and the song rights checkbox and start time card wording.
 
 ## Review focus
 - A HEIC photo with rotation metadata appears upright.
@@ -63,29 +63,30 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [ ] Tests: proxy and thumbnail contain **no EXIF or GPS**; a second run changes nothing; a bad file becomes `skipped` with a reason; duplicates within a project are dropped
 - [ ] Implement `Storage` (R2 adapter plus an in-memory one for tests) and the handler
 
-### 6. One library track
-**Files:** `scripts/add_library_track.py`, `reelmaker_worker/domain/music.py`, `reelmaker_worker/music/beats.py`
-**Produces:** `MusicAnalysis(bpm, beats, downbeats, …)`, computed once when the track is added
-- [ ] Tests: the script refuses a track without a licence snapshot or credit text; downbeats are a subset of beats and strictly increasing
-- [ ] Implement the script with the analyser SP2 selected
+### 6. Your own song
+**Files:** `apps/web/src/components/song-upload.tsx`, `reelmaker_worker/domain/music.py`, `reelmaker_worker/music/beats.py`, `reelmaker_worker/music/sections.py`, `jobs/handlers/music.py`
+**Consumes:** the upload signing from slice 3. **Produces:** an `audio_sources` row with `kind = platform_sync`, and `MusicAnalysis(bpm, beats, downbeats, sections, windows)`, cached by checksum
+- [ ] Tests: no upload without the rights checkbox and a song title, and the checkbox is in `audit_log`; another user can't read the song or its analysis; a file that isn't audio, or is shorter than 60s, is refused with a clear message
+- [ ] Tests on generated audio: downbeats are a subset of beats and strictly increasing; the best window starts on a downbeat and skips a quiet intro
+- [ ] Implement with Beat This! and our section finder. M1 uses the best window; the picker is M2
 
 ### 7. Beat-synced cut
 **Files:** `reelmaker_worker/domain/edl.py`, `reelmaker_worker/engine/simple_cut.py`, `tests/engine/test_simple_cut.py`
 **Produces:** `EDL`, `Slot`, and `simple_cut(moments: list[Moment], music: MusicAnalysis, seed: int) -> EDL`
-- [ ] Property tests: every cut is within one frame of a downbeat; slots are contiguous from 0; items are in capture order; photos last ≤ 2s; no source range exceeds its clip; the same inputs give the same EDL
+- [ ] Property tests: every cut is within one frame of a downbeat; slots are contiguous from 0; items are in capture order; photos last ≤ 2s; too little media gives a shorter reel that ends on a downbeat; no source range exceeds its clip; the same inputs give the same EDL
 - [ ] Golden test: one fixture produces the committed `tests/golden/simple_cut.json`
 - [ ] Implement, export the schema and regenerate the TypeScript types
 
 ### 8. Render and export
 **Files:** `reelmaker_worker/media/render.py`, `jobs/handlers/render.py`, `tests/media/test_render.py`
 **Consumes:** `EDL`. **Produces:** the `Renderer` port with its ffmpeg adapter, `render_segment(spec: SegmentSpec) -> StorageKey` and `assemble(edl, variant, quality) -> StorageKey`
-- [ ] Tests with `ffprobe`: 1080×1920, H.264, AAC, faststart, duration within one frame of the EDL, loudness −14 LUFS ±1; an unchanged segment comes from the cache
+- [ ] Tests with `ffprobe`: 1080×1920, H.264, AAC, faststart, duration within one frame of the EDL, loudness −14 LUFS ±1 in the video with audio; the other has no audio track, and both have identical pictures; an unchanged segment comes from the cache
 - [ ] Implement with a centre crop. Smart crop is M2
 
 ### 9. Progress and download
 **Files:** `apps/web/src/app/projects/[id]/`, `apps/web/src/lib/events.ts`
 - [ ] Tests: another user receives no events; reloading the page restores progress; skipped files are listed by name
-- [ ] Implement Realtime progress, the player and "Save video"
+- [ ] Implement Realtime progress, the player, "Save video" for both exports, and the card with the song title and start time
 
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`

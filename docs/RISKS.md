@@ -10,7 +10,7 @@
 | R6 | **Phone media edge cases** (HEIC, HEVC, HDR, variable fps, rotation, huge files) | H | M | Robust ingest with ffprobe; proxies; fixture library of weird files in tests |
 | R7 | **Mobile upload failures** | M | M | Uppy multipart + retries when the page or connection returns; "keep this page open" note ([SP6](spikes/SP6.md)); iPhone test before inviting friends; Drive/Photos server-side import |
 | R8 | **Google OAuth/Picker policy changes** | M | M | `drive.file` + Photos Picker only; testing mode ≤ 100 users; adapters behind flags |
-| R9 | **Music licensing confusion** | M | M | Library default with licence snapshots; clear warnings; mode C no-audio export; never claim platform songs are free |
+| R9 | **Music licensing confusion** | M | M | Mode C by default, recommending the no-audio export; clear warnings; licence snapshots for library tracks; never claim platform songs are free |
 | R10 | **Privacy incident** (friends' photos) | L | H | RLS, private bucket, signed URLs, retention, location stripped, paid AI tier, audit log, security review |
 | R11 | **Face-model licensing** | M | L | YuNet (MIT) + SFace (Apache-2.0); avoid InsightFace weights; recheck SFace data terms |
 | R12 | **Supabase Free limits during dev** (pause, 50 MB file cap) | H | L | Files in R2 anyway; keep-alive; Pro at launch |
