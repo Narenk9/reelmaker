@@ -29,3 +29,6 @@ graphify-out/*
 # supabase
 supabase/.branches/
 supabase/.temp/
+
+# written by `next dev`
+apps/web/AGENTS.md

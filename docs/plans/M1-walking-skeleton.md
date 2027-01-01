@@ -33,9 +33,9 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 ### 1. Invite-only sign-in
 **Files:** `supabase/migrations/*_auth.sql`, `supabase/tests/auth.test.sql`, `apps/web/src/app/(auth)/`, `apps/web/src/lib/supabase/`
 **Produces:** a trigger on `auth.users` that creates `profiles`; `is_allowlisted()` already exists.
-- [ ] pgTAP: an invited email gets a profile and becomes `active`; an uninvited email gets no access; matching ignores case; a revoked user loses access at once
-- [ ] Implement Google and magic-link sign-in with the UX.md labels, then the "not invited" screen
-- [ ] pgTAP passes, `make check` passes
+- [x] pgTAP: an invited email gets a profile and becomes `active`; an uninvited email gets no access; matching ignores case; a revoked user loses access at once
+- [x] Implement Google and magic-link sign-in with the UX.md labels, then the "not invited" screen. Real Google sign-in is tried in slice 11, once there is an app address
+- [x] pgTAP passes, `make check` passes
 
 ### 2. Projects and consent
 **Files:** `supabase/migrations/*_projects.sql`, `supabase/tests/projects.test.sql`, `apps/web/src/app/projects/`
