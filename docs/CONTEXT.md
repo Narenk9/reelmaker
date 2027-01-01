@@ -7,7 +7,7 @@ Use these terms exactly in code, docs, prompts and UI copy. If a term changes, u
 | **Project** | One reel production: media, song, brief, analyses, versions, exports. |
 | **Media item** | One uploaded or imported photo or video. Has a `source` (`device`, `drive`, `photos`) and a `kind` (`photo`, `video`). |
 | **Original** | The full-quality file as received. Deleted per retention policy. |
-| **Proxy** | A 1080p (video: constant fps, SDR, H.264) or JPEG working copy made at ingest. Used for analysis, previews and render input. |
+| **Proxy** | A working copy made at ingest: for video, 1080p (taller for landscape clips above 1080p), constant fps, SDR, H.264; for photos, JPEG. Used for analysis, previews and render input. |
 | **Thumbnail** | A small image for UI and AI context. |
 | **Scene** | A continuous segment within a video, found by scene detection. |
 | **Media analysis** | Per media item: *local* (blur, shake, exposure, scenes, faces, embeddings) + *AI* (people, place, activity, emotion, moment score, best segments with timestamps). Cached by checksum within the project. |

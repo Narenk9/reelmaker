@@ -20,10 +20,10 @@ The OAuth app stays in **testing mode with ≤ 100 test users** (invited friends
 2. `ffprobe` / image decode → metadata (dimensions, rotation, fps, HDR, duration, capture time, GPS).
 3. **GPS → place name** server-side (cluster coordinates first, then reverse-geocode a few centroids: Nominatim at ≤ 1 req/s with attribution, or Google Geocoding free usage *(verify)*). Store only the place name on the item.
 4. **Proxy:**
-   - **video** → 1080p, constant 30 fps (or 60 if the source is ≥ 50 fps for slow-motion use), SDR (HDR tonemapped with `zscale` + `tonemap=hable`), H.264 high quality, rotation baked in, **metadata stripped**
+   - **video** → 1080p, or up to 1920 px tall for landscape clips above 1080p ([ADR-0028](adr/0028-larger-landscape-proxies.md)), constant 30 fps (or 60 if the source is ≥ 50 fps for slow-motion use), SDR (HDR tonemapped with `zscale` + `tonemap=hable`), H.264 high quality, rotation baked in, **metadata stripped**
    - **photo** → JPEG 2048px long edge, oriented, **EXIF stripped**
 5. Thumbnails (and a small 512px image for AI).
-6. Delete nothing yet. Originals are kept until retention (used for the final render where they add quality). SP4 measures how much sharper a landscape clip cropped to 9:16 is from the original than from the proxy, and sets the proxy size.
+6. Delete nothing yet. Originals are kept until retention, but exports read the proxies.
 
 ## 4. Analysis
 **Local (CPU, per item):**
@@ -39,7 +39,7 @@ The OAuth app stays in **testing mode with ≤ 100 test users** (invited friends
 
 ## 5. Rendering ([ADR-0013](adr/0013-visual-vocabulary.md))
 **Segment render** (per slot, cached by `hash(slot spec + source sha + quality + renderer version)`):
-- trim (`-ss`/`-to` on proxy or original) → speed or ramp (`setpts`, `atempo` for kept audio)
+- trim (`-ss`/`-to` on the proxy) → speed or ramp (`setpts`, `atempo` for kept audio)
 - stabilisation for shaky clips: `vidstab` two-pass, with transforms computed once per scene and cached
 - crop path → 1080×1920 (`crop` with expressions, or `sendcmd` keyframes), with smooth interpolation
 - photo motion: pan-and-zoom (`zoompan` with path) or **parallax** (Depth Anything V2 Small depth map → OpenCV remap per frame in Python → mezzanine clip)
