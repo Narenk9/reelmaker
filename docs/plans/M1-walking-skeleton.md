@@ -60,7 +60,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 **Files:** `reelmaker_worker/media/probe.py`, `media/proxy.py`, `jobs/handlers/ingest.py`, `tests/media/`; ffmpeg is added to `services/worker/Dockerfile`
 **Consumes:** the queue, Storage. **Produces:** `ingest(media_id: UUID) -> None`, which writes proxy, thumbnail and metadata
 - [ ] Tests on small generated files: HEIC, rotated MOV, HDR, variable frame rate, and a text file renamed `.jpg`
-- [ ] Tests: proxy and thumbnail contain **no EXIF or GPS**; a second run changes nothing; a bad file becomes `skipped` with a reason; duplicates within a project are dropped
+- [ ] Tests: proxy and thumbnail contain **no EXIF or GPS**; a second run changes nothing; a bad file becomes `skipped` with a reason; a file whose job ends as `dead` becomes `failed`, also when its worker was killed; duplicates within a project are dropped
 - [ ] Queue each file when its upload finishes, and run jobs with a time limit shorter than `STALE_AFTER` (15 min)
 - [ ] Implement `Storage` (R2 adapter plus an in-memory one for tests) and the handler
 
@@ -99,7 +99,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 **Files:** `.github/workflows/deploy-staging.yml`, `reelmaker_worker/logging.py`, Sentry setup in both apps
 - [ ] Tests: each log line has `project_id` and `job_id`, with `user_id` hashed; Sentry events carry no filenames or email addresses
 - [ ] Allow uploads to the R2 bucket only from the app's own address (CORS: `PUT`, `POST`, `GET`, `DELETE`, exposing `ETag`). The development bucket allows any address
-- [ ] Run the sweeper every 5 minutes
+- [ ] Every 5 minutes, run the sweeper and start a worker if any queued job is due. Otherwise a retry has nobody to run it
 - [ ] Deploy to the host chosen in SP5. The owner creates the accounts and secrets
 
 ### 12. End-to-end test

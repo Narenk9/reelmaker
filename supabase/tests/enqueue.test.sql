@@ -46,6 +46,21 @@ select results_eq('select id::text, project_id::text, type, payload, status, att
     '{"media_id": "20000000-0000-0000-0000-000000000001"}'::jsonb, 'queued', 0)$$,
   'one job is queued, and it names the file');
 
+update media_items set status = 'ingested' where filename = 'a.jpg';
+update jobs set status = 'succeeded';
+set local role authenticated;
+select is(enqueue('10000000-0000-0000-0000-000000000001', 'ingest', '20000000-0000-0000-0000-000000000001')::text,
+  current_setting('job.id'), 'asking again after the work is done is not an error');
+reset role;
+select is((select status from jobs), 'succeeded', 'finished work is not repeated');
+update jobs set status = 'dead', attempts = 5, error = 'storage is down', finished_at = now();
+set local role authenticated;
+select is(enqueue('10000000-0000-0000-0000-000000000001', 'ingest', '20000000-0000-0000-0000-000000000001')::text,
+  current_setting('job.id'), 'work that failed for good can be asked for again');
+reset role;
+select results_eq('select status, attempts, error, finished_at from jobs',
+  $$values ('queued', 0, null::text, null::timestamptz)$$, 'and starts afresh');
+
 update allowlist set status = 'revoked' where email = 'asha@example.test';
 set local role authenticated;
 select throws_ok($$select enqueue('10000000-0000-0000-0000-000000000001', 'ingest', '20000000-0000-0000-0000-000000000001')$$,

@@ -11,7 +11,7 @@ import psycopg
 import pytest
 from psycopg.conninfo import conninfo_to_dict
 
-from reelmaker_worker.jobs.queue import Job, JobQueue
+from reelmaker_worker.jobs.queue import FIRST_RETRY_AFTER, Job, JobQueue
 from reelmaker_worker.jobs.sweeper import STALE_AFTER, SweepResult, sweep
 
 URL = os.environ.get("TEST_DATABASE_URL")
@@ -130,7 +130,7 @@ def test_failures_wait_longer_each_time_and_end_as_dead(db: psycopg.Connection[A
 
 def test_any_error_text_can_be_stored(db: psycopg.Connection[Any]) -> None:
     job_id = add(db)
-    assert JobQueue(db).fail(claim(db), "bad\x00byte" + "x" * 100_000)
+    assert JobQueue(db).fail(claim(db), "bad\x00byte \udcff" + "x" * 100_000)
     (error,) = row(db, job_id, "error")
     assert error.startswith("badbyte")
     assert len(error) < 5000
@@ -140,9 +140,15 @@ def test_sweep_returns_stuck_jobs_and_leaves_working_ones(db: psycopg.Connection
     job_id = add(db)
     claim(db)
     now = datetime.now(UTC)
-    assert sweep(db, now) == SweepResult(requeued=0, dead=0)
-    assert sweep(db, now + STALE_AFTER + timedelta(minutes=1)) == SweepResult(requeued=1, dead=0)
-    assert row(db, job_id, "status, locked_by") == ("queued", None)
+    assert sweep(db, now) == SweepResult(requeued=0, dead=())
+    later = now + STALE_AFTER + timedelta(minutes=1)
+    assert sweep(db, later) == SweepResult(requeued=1, dead=())
+    assert row(db, job_id, "status, locked_by, run_after") == (
+        "queued",
+        None,
+        later + FIRST_RETRY_AFTER,
+    ), "it waits, so a job that kills workers does not go first again"
+    make_due(db)
     assert claim(db, "w2").attempt == 2
 
 
@@ -150,7 +156,7 @@ def test_a_job_that_always_kills_its_worker_ends_as_dead(db: psycopg.Connection[
     job_id = add(db, max_attempts=1)
     claim(db)
     later = datetime.now(UTC) + STALE_AFTER + timedelta(minutes=1)
-    assert sweep(db, later) == SweepResult(requeued=0, dead=1)
+    assert sweep(db, later) == SweepResult(requeued=0, dead=(job_id,))
     status, error, finished = row(db, job_id, "status, error, finished_at is not null")
     assert (status, finished) == ("dead", True)
     assert error

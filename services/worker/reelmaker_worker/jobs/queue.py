@@ -69,7 +69,8 @@ class JobQueue:
             where id = %s and status = 'running' and locked_by = %s and attempts = %s
             """,
             (
-                error.replace("\x00", "")[:MAX_ERROR_CHARS],  # Postgres text can't hold NUL.
+                # Postgres text can't hold NUL or the half characters in undecodable file names.
+                error.replace("\x00", "").encode(errors="replace").decode()[:MAX_ERROR_CHARS],
                 FIRST_RETRY_AFTER,
                 job.id,
                 job.worker_id,
