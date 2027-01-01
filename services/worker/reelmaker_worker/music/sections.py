@@ -49,22 +49,22 @@ def find_sections(audio: np.ndarray, downbeats: list[float]) -> list[float]:
     return sorted(downbeats[i] for i in picked)
 
 
+def possible_starts(length: float, beats: list[float], downbeats: list[float]) -> list[float]:
+    """Where a reel's part of the song may start. None if the beat starts too late to fill one."""
+    starts = cut_points(beats, downbeats)
+    if fitting := [s for s in starts if s + WINDOW_S <= length]:
+        return fitting
+    return starts[:1] if starts and length - starts[0] >= MIN_WINDOW_S else []
+
+
 def best_windows(
     audio: np.ndarray, beats: list[float], downbeats: list[float], sections: list[float]
 ) -> list[Window]:
-    """Up to 5 windows, best first. Loud parts that open strongly on a change score highest.
-
-    None if the beat starts too late to fill a reel.
-    """
+    """Up to 5 windows, best first. Loud parts that open strongly on a change score highest."""
     length = len(audio) / SAMPLE_RATE
-    starts = cut_points(beats, downbeats)
-    if not starts:
-        return []
-    fitting = [s for s in starts if s + WINDOW_S <= length]
-    if not fitting:
-        if length - starts[0] < MIN_WINDOW_S:
-            return []
-        return [Window(start_s=starts[0], end_s=length)]
+    starts = possible_starts(length, beats, downbeats)
+    if len(starts) == 1:
+        return [Window(start_s=starts[0], end_s=min(starts[0] + WINDOW_S, length))]
 
     step = SAMPLE_RATE // 2
     halves = audio[: len(audio) // step * step].reshape(-1, step)
@@ -80,7 +80,7 @@ def best_windows(
         return float(overall + 2 * opens_on_change + ends_on_change - 0.5 * weak_opening)
 
     chosen: list[float] = []
-    for start in sorted(fitting, key=score, reverse=True):
+    for start in sorted(starts, key=score, reverse=True):
         if all(abs(start - other) > MIN_APART_S for other in chosen):
             chosen.append(start)
         if len(chosen) == MAX_WINDOWS:

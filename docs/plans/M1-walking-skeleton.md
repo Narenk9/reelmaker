@@ -79,13 +79,19 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Golden test: one fixture produces the committed `tests/golden/simple_cut.json`
 - [x] Implement, export the schema and regenerate the TypeScript types
 
-### 7b. Choose the song section and tap your cuts
-**Files:** `apps/web/src/components/song-editor.tsx`, a migration for the chosen window and cuts, `engine/simple_cut.py`
-**Produces:** `audio_sources.window_start_s` chosen by the user ([ADR-0024](../adr/0024-choose-song-section-first.md)), and optional tapped cuts that the cutter keeps
-- [ ] Play the song, drag the 60s window, or pick one of up to 5 suggestions. Another user can't hear or change it
+### 7b. Choose the song section
+**Files:** `supabase/migrations/20270101600000_song_section.sql`, `music/preview.py`, `apps/web/src/components/song-picker.tsx`, `projects/[id]/song`
+**Produces:** `choose_section(project, key, start_s)`, and a preview of the song that every browser can play
+- [x] Play the song, slide it under a 60s frame, or pick one of up to 5 suggestions or the beginning ([ADR-0024](../adr/0024-choose-song-section-first.md)). It always starts on a downbeat
+- [x] Another user can't see or change it
+- [ ] Try it on a real phone (slice 11)
+
+### 7c. Tap your own cuts
+**Files:** `apps/web/src/components/cut-tapper.tsx`, a migration for the cuts, `engine/simple_cut.py`
+**Produces:** optional tapped cuts that the cutter keeps
 - [ ] Tap cuts while the song plays: a large tap area on phones, the space bar on computers. Undo, clear and play back with the cuts shown
 - [ ] Taps are corrected for reaction and speaker delay, which Bluetooth makes longer, and keep the limits of 1/3s and 2s
-- [ ] Try it on a real phone
+- [ ] Try it on a real phone (slice 11)
 
 ### 8. Render and export
 **Files:** `reelmaker_worker/media/render.py`, `jobs/handlers/render.py`, `tests/media/test_render.py`

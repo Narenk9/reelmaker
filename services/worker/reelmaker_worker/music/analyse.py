@@ -10,7 +10,8 @@ from reelmaker_worker.music.beats import SAMPLE_RATE, find_beats
 from reelmaker_worker.music.hits import find_hits
 from reelmaker_worker.music.sections import best_windows, find_sections
 
-VERSION = "beat_this-1.1.0-final0/sections-1/hits-1"  # Change it whenever results can change.
+# Change it whenever results can change.
+VERSION = "beat_this-1.1.0-final0/sections-1/hits-1/waveform-1"
 MIN_S, MAX_S = 60, 15 * 60
 FORMATS = "mp3,aac,mov,wav,flac,ogg"
 

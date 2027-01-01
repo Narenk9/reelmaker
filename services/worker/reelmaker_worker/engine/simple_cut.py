@@ -52,7 +52,7 @@ def simple_cut(
                     factor = MUCH_LONGER if best is None else 1
                     best = (cuts[-1] * factor, cuts, shots)
                 break
-        if best and best[1] is endings[0]:
+        if best and endings and best[1] is endings[0]:
             break
     if best is None:
         raise TooLittleMedia

@@ -14,6 +14,12 @@ from reelmaker_worker.engine.simple_cut import TooLittleMedia, simple_cut
 
 GOLDEN = Path(__file__).parents[1] / "golden" / "simple_cut.json"
 FRAME = 1 / FPS + 1e-4
+LATE = 2.5 / FPS + 1e-4  # How far past the 60 s the last downbeat may be.
+
+
+def lands_on(time: float, points: list[float]) -> bool:
+    """Within a frame of one of the points. A reel of 60 s may stop just before one."""
+    return any(abs(time - p) <= FRAME or (time == 60 and 0 < p - 60 <= LATE) for p in points)
 
 
 def song(
@@ -92,12 +98,12 @@ def test_every_reel_keeps_the_rules(
 
     hits = [h.time_s - window.start_s for h in music.hits]
     ends = [d - window.start_s for d in music.cut_points]
-    assert min(abs(edl.duration - d) for d in ends) <= FRAME, "the reel ends on a downbeat"
+    assert lands_on(edl.duration, ends), "the reel ends on a downbeat"
     known = {m.media_id: (n, m) for n, m in enumerate(moments)}
     order = [known[slot.media_id][0] for slot in edl.slots]
     assert order == sorted(order), "in the order they were taken"
     for slot in edl.slots:
-        assert min(abs(slot.end - h) for h in hits) <= FRAME, "cuts are on hits"
+        assert lands_on(slot.end, hits), "cuts are on hits"
         assert 1 / 3 - 1e-4 <= slot.end - slot.start <= 2 + FRAME
     for media_id, group in groupby(edl.slots, key=lambda s: s.media_id):
         moment, shots = known[media_id][1], list(group)
@@ -216,6 +222,11 @@ def test_the_last_downbeat_may_have_moved_past_the_end() -> None:
     hits = [h.model_copy(update={"time_s": 90.03}) if h.time_s == 90 else h for h in music.hits]
     edl = simple_cut(photos(100), music.model_copy(update={"hits": hits}), window, "song")
     assert edl.duration == 60
+
+
+def test_one_long_clip_and_some_blinks_still_make_a_reel() -> None:
+    edl = cut([video("long", 5), video("blink1", 0.375), video("blink2", 0.375)], 60)
+    assert edl.duration == 4
 
 
 def test_golden_reel() -> None:

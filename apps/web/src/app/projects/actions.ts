@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { projectProblem } from "@/lib/projects";
-import { hasArrived, signWhole } from "@/lib/storage/sign";
+import { hasArrived, signRead, signWhole } from "@/lib/storage/sign";
 import { createClient } from "@/lib/supabase/server";
 
 export async function createProject(form: FormData) {
@@ -78,4 +78,34 @@ export async function finishSong(
   if (finish.error)
     throw new Error("Could not finish the song", { cause: finish.error });
   return true;
+}
+
+/** Saves which part of the song the reel uses, and returns to the project. */
+export async function chooseSection(
+  project: string,
+  key: string,
+  form: FormData,
+) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("choose_section", {
+    project,
+    key,
+    start_s: Number(form.get("start")),
+  });
+  // Not found: the song was replaced in the meantime. The project page shows the new one.
+  if (error && error.message !== "not_found")
+    throw new Error("Could not save the part", { cause: error });
+  redirect(`/projects/${project}`);
+}
+
+/** A new link to play the user's song, or null if it was replaced. */
+export async function songLink(key: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("audio_sources")
+    .select("preview_key")
+    .eq("audio_key", key)
+    .maybeSingle();
+  if (error) throw new Error("Could not look up the song", { cause: error });
+  return data?.preview_key ? signRead(data.preview_key) : null;
 }

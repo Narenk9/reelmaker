@@ -2,6 +2,7 @@ import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   ListPartsCommand,
   PutObjectCommand,
@@ -109,5 +110,12 @@ export async function hasArrived({
 export async function signWhole({ key: Key, bytes }: PendingFile) {
   const { client, Bucket } = storage();
   const command = new PutObjectCommand({ Bucket, Key, ContentLength: bytes });
+  return getSignedUrl(client, command, { expiresIn: LINK_SECONDS });
+}
+
+/** A short-lived link to read one file, which the caller may already see. */
+export async function signRead(Key: string) {
+  const { client, Bucket } = storage();
+  const command = new GetObjectCommand({ Bucket, Key });
   return getSignedUrl(client, command, { expiresIn: LINK_SECONDS });
 }

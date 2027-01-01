@@ -1,10 +1,9 @@
 import { notFound } from "next/navigation";
 import { SongUpload } from "@/components/song-upload";
 import { Uploader } from "@/components/uploader";
+import { UUID } from "@/lib/projects";
 import { NOT_UPLOADED, UPLOADED } from "@/lib/uploads";
 import { createClient } from "@/lib/supabase/server";
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const { id } = await params;
@@ -25,7 +24,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     supabase
       .from("audio_sources")
       .select(
-        "title:platform_song_title, status, error, start:window_start_s, end:window_end_s",
+        "title:platform_song_title, status, error, start:window_start_s, end:window_end_s, preview:preview_key",
       )
       .eq("project_id", id)
       .maybeSingle(),
