@@ -14,6 +14,7 @@ import psycopg
 
 from reelmaker_worker.jobs.handlers.ingest import ingest
 from reelmaker_worker.jobs.handlers.music import analyse_song
+from reelmaker_worker.jobs.handlers.reel import make_reel
 from reelmaker_worker.jobs.queue import Job, JobQueue
 from reelmaker_worker.jobs.sweeper import sweep
 from reelmaker_worker.storage import R2Storage, Storage
@@ -22,6 +23,7 @@ Handler = Callable[[dict[str, Any], psycopg.Connection[Any], Storage], None]
 HANDLERS: dict[str, Handler] = {
     "ingest": lambda payload, conn, storage: ingest(payload["media_id"], conn, storage),
     "music": lambda payload, conn, storage: analyse_song(payload["audio_key"], conn, storage),
+    "reel": make_reel,
 }
 BEAT_S = 60.0  # Well below the sweeper's STALE_AFTER.
 JOB_LIMIT_S = 60 * 60.0  # After this a job stops saying it is alive, so the sweeper takes it.
