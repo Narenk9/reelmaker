@@ -36,7 +36,7 @@ The face position comes from the same detections that steer the crop, so this me
 A 9:16 crop from a 1080p proxy keeps about 58% of the fine-detail score of the same crop from the 4K original. Side by side it looks slightly softer, not blurred. This was one indoor clip. For 1080p sources the proxy keeps the full resolution.
 
 ## Consequences
-- Export reads proxies by default. For landscape 4K clips, make the proxy taller (1440p or 2160p) instead of going back to the original. Proposed for ADR-0012 and MEDIA_PIPELINE.md.
+- Export reads proxies by default. For landscape 4K clips, make the proxy taller instead of going back to the original. Accepted as [ADR-0028](../adr/0028-larger-landscape-proxies.md), at up to 1920 px tall.
 - SP5 should run this script on both hosts, and also time proxy creation for the 4K clip.
 - Test splitting one reel's shots across several workers, because shots are independent.
 - Every HDR clip needs tone mapping, so HDR is the normal case, not an edge case.

@@ -105,7 +105,7 @@ sequenceDiagram
 Gestures (drag, long-press) call the same `apply ops` path without the LLM.
 
 ### 3.4 Export
-`render_final(version, variants)` → segments at 1080p from proxies (or originals where they add quality) → concat + transitions + audio mix + text + loudness → R2 → signed URL + cover frame + credit line → email if the user left the page.
+`render_final(version, variants)` → segments at 1080p from proxies → concat + transitions + audio mix + text + loudness → R2 → signed URL + cover frame + credit line → email if the user left the page.
 
 ## 4. Repository layout (monorepo)
 ```
