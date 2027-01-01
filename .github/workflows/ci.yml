@@ -48,7 +48,9 @@ jobs:
         with: { version: 0.14.0 }
       - run: make check-worker
       - run: make check-licences-worker
-      - run: cd services/worker && uv run pip-audit --skip-editable
+      # CVE-2026-137940 is a crash in Pillow's ImageMath, and no fixed version exists yet.
+      # We never use ImageMath, and ruff bans it (pyproject.toml). Remove this once a fix is out.
+      - run: cd services/worker && uv run pip-audit --skip-editable --ignore-vuln CVE-2026-137940
 
   schemas-sync:
     runs-on: ubuntu-24.04

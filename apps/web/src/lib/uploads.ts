@@ -10,9 +10,11 @@ const TYPES: Record<string, string> = {
 };
 export const ACCEPT = Object.values(TYPES).join(",");
 
-/** Some phones leave the type empty, mostly for HEIC photos. */
+/** Some phones leave the type empty or unknown, so then the name decides. Ingest checks the contents. */
 export const fileType = ({ name, type }: { name: string; type: string }) =>
-  type || (TYPES[name.split(".").pop()!.toLowerCase()] ?? "");
+  (Object.values(TYPES).includes(type)
+    ? type
+    : TYPES[name.split(".").pop()!.toLowerCase()]) ?? type;
 
 const PROBLEMS: Record<string, string> = {
   type: "This file type isn't supported.",
