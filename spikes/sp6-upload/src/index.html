@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Upload test</title>
+<style>body{font:17px/1.5 system-ui;margin:0 auto;max-width:34rem;padding:20px;background:#fff;color:#1b1b1f}h1{font-size:1.4rem;margin:0 0 8px}label.b,button{display:block;width:100%;box-sizing:border-box;text-align:center;font:600 17px system-ui;padding:15px;border:0;border-radius:12px;background:#1d4ed8;color:#fff;margin:14px 0}input[type=file]{position:absolute;opacity:0;width:1px;height:1px}input:focus+label{outline:3px solid #f59e0b}#task{background:#fef3c7;border-radius:12px;padding:14px;margin:16px 0}#task:empty{display:none}progress{width:100%;height:14px}small{color:#55555e}[hidden]{display:none}</style>
+<h1>Upload test</h1>
+<p>Choose about <b>20 photos and clips</b>, with <b>one long video over 500 MB</b> if you have one. They go only to your own private storage and are deleted after the test.</p>
+<div id="pick"><input id="f" type="file" multiple accept="image/*,video/*"><label class="b" for="f">Choose photos and clips</label></div>
+<div id="run" hidden><progress id="p" max="1" value="0"></progress><p id="s" role="status"></p></div>
+<div id="task" role="status"></div><small id="n"></small><script type="module" src="app.js"></script></html>
