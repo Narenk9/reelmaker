@@ -9,4 +9,4 @@ A reel is 60s long. With few photos or short clips there isn't enough media, bec
 - The music ends with the picture, at that downbeat.
 ## Consequences
 - The EDL's duration is a result, not a constant: at most 60s, and always ending on a downbeat.
-- Still open: the shortest reel worth making, and songs shorter than 60s. Library tracks are all longer, so the second matters only when users add their own songs.
+- Still open: the shortest reel worth making, and songs shorter than 60s. M1 refuses songs under 60s (see the M1 plan).

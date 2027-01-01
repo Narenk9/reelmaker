@@ -19,7 +19,7 @@ Origin: coming home from a trip with hundreds of photos and clips of friends, pl
 ### In
 - Web app (responsive, mobile-first). Sign in with Google plus a magic-link fallback.
 - Media sources: **device upload** → **Google Drive Picker** → **Google Photos Picker** (staged).
-- One song per reel, with 3 music modes: **library (default)**, **own file**, **platform sync** (exports with and without audio plus a start-offset card).
+- One song per reel, with 3 music modes: **platform sync (default)** (your own file, exports with and without audio plus a start-offset card), **own file**, **library**.
 - 5-part brief. Analysis. Optional **director's notes** (name people, adjust the story plan).
 - **First cut** → refinement through **chat + story strip** (drag-to-insert, long-press actions). Versions, undo, A/B comparison.
 - v1 visual vocabulary: beat cuts, sparing transitions, speed ramps and slow motion, smart 9:16 crop, photo motion + parallax, a colour look per reel, titles and captions, music-led audio with clip-audio "keep" ([UX.md](UX.md)).
@@ -33,7 +33,7 @@ Direct posting to Instagram/YouTube; aspect ratios other than 9:16; lyrics, stic
 1. As a user, I sign in with Google (or a magic link) using an invited email.
 2. I create a project and upload ~100 photos and clips from my phone. The upload survives switching apps or a dropped connection.
 3. I import a trip folder from Google Drive, or pick photos from Google Photos, without uploading from my phone.
-4. I choose a library song (or my own file, or "I'll add a song in Instagram"), keep the suggested 60s section or pick another, and fill in the brief or skip it.
+4. I add my song file and say I'll add the song in Instagram (or use the file as it is, or a library song), keep the suggested 60s section or pick another, and fill in the brief or skip it.
 5. I watch live progress ("found 4 people, 3 places…"), then see the **director's notes**: I name people, mark who to feature, and adjust the story plan, or skip.
 6. I get a **first cut** with the player and story strip.
 7. I type "make the beach part longer", "less of me", "keep the laugh in this clip", or "use the photo with the red boat after the sunset", and get a new version in ~20s.
