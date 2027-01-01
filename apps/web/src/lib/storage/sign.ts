@@ -104,3 +104,10 @@ export async function hasArrived({
     throw error;
   }
 }
+
+/** A short-lived link to store a whole file in one piece, at exactly its allowed size. */
+export async function signWhole({ key: Key, bytes }: PendingFile) {
+  const { client, Bucket } = storage();
+  const command = new PutObjectCommand({ Bucket, Key, ContentLength: bytes });
+  return getSignedUrl(client, command, { expiresIn: LINK_SECONDS });
+}

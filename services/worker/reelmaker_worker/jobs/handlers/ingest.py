@@ -8,7 +8,8 @@ from typing import Any
 from psycopg import Connection
 from psycopg.errors import UniqueViolation
 
-from reelmaker_worker.media.prepare import BadFile, prepare
+from reelmaker_worker.media.prepare import prepare
+from reelmaker_worker.media.tools import BadFile
 from reelmaker_worker.storage import Storage
 
 

@@ -15,7 +15,7 @@ from importlib.metadata import distributions
 ACCEPTED = re.compile(
     r"(MIT(-0|-CMU)?|ISC|0BSD|Zlib|Unlicense|WTFPL|HPND|CC0-1\.0|CC-BY-[34]\.0|BlueOak-1\.0\.0"
     r"|BSD(-[\w.]+)*|Apache[- ]2(\.0)?|MPL[- ]2\.0|Python-2\.0|PSF(-2\.0|L)?|Artistic-2\.0"
-    r"|LGPL-[\d.]+(-only|-or-later|\+)?|OFL-1\.1|Unicode-3\.0|Unicode-DFS-2016"
+    r"|LGPL-[\d.]+(-only|-or-later|\+)?|OFL-1\.1|BSL-1\.0|Unicode-3\.0|Unicode-DFS-2016"
     r"|(The )?(MIT|BSD) License|Apache (Software )?License(,? (Version )?2\.0)?"
     r"|ISC License( \(ISCL\))?|Python Software Foundation License"
     r"|Mozilla Public License 2\.0 \(MPL 2\.0\))",
