@@ -1,0 +1,62 @@
+"""Prepares one uploaded file: working copy, thumbnail and facts. Safe to run twice."""
+
+import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+
+from psycopg import Connection
+from psycopg.errors import UniqueViolation
+
+from reelmaker_worker.media.prepare import BadFile, prepare
+from reelmaker_worker.storage import Storage
+
+
+def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
+    item = conn.execute(
+        "select project_id, original_key from media_items"
+        " where id = %s and status in ('uploaded', 'failed')",
+        (media_id,),
+    ).fetchone()
+    if not item:
+        return  # Already done, or deleted.
+    project_id, original_key = item
+
+    with TemporaryDirectory() as name:
+        folder = Path(name)
+        original = folder / "original"
+        storage.download(original_key, original)
+        with original.open("rb") as file:
+            sha256 = hashlib.file_digest(file, "sha256").hexdigest()
+        try:
+            # The database allows each checksum once per project, so of two copies only one wins.
+            conn.execute("update media_items set sha256 = %s where id = %s", (sha256, media_id))
+            made = prepare(original, folder)
+        except UniqueViolation:
+            return _skip(conn, media_id, "duplicate")
+        except BadFile as error:
+            return _skip(conn, media_id, str(error))
+
+        proxy_key = f"projects/{project_id}/proxies/{media_id}{made.proxy.suffix}"
+        thumb_key = f"projects/{project_id}/thumbs/{media_id}.jpg"
+        storage.upload(made.proxy, proxy_key, "video/mp4" if made.kind == "video" else "image/jpeg")
+        storage.upload(made.thumb, thumb_key, "image/jpeg")
+
+    conn.execute(
+        """
+        update media_items set status = 'ingested', error = null, kind = %s, width = %s,
+          height = %s, duration_s = %s, fps = %s, hdr = %s, captured_at = %s, proxy_key = %s,
+          thumb_key = %s
+        where id = %s
+        """,
+        (
+            *(made.kind, made.width, made.height, made.duration_s, made.fps, made.hdr),
+            *(made.captured_at, proxy_key, thumb_key, media_id),
+        ),
+    )
+
+
+def _skip(conn: Connection[Any], media_id: str, reason: str) -> None:
+    conn.execute(
+        "update media_items set status = 'skipped', error = %s where id = %s", (reason, media_id)
+    )

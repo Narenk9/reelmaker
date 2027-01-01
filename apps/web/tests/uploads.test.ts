@@ -72,14 +72,6 @@ test("a signed-out upload request gets a plain refusal", async () => {
   expect(response.status).toBe(401);
 });
 
-test("a missing file type is worked out from the name", () => {
-  expect(fileType({ name: "IMG_1.HEIC", type: "" })).toBe("image/heic");
-  expect(fileType({ name: "clip.mov", type: "video/quicktime" })).toBe(
-    "video/quicktime",
-  );
-  expect(fileType({ name: "notes", type: "" })).toBe("");
-});
-
 test("every refusal is explained", () => {
   for (const code of [
     "type",
@@ -90,4 +82,15 @@ test("every refusal is explained", () => {
   ]) {
     expect(uploadProblem(code)).not.toBe(uploadProblem("unknown"));
   }
+});
+
+test.each([
+  ["a.jpg", "image/jpeg", "image/jpeg"],
+  ["a.HEIC", "", "image/heic"],
+  ["clip.MOV", "application/octet-stream", "video/quicktime"],
+  ["photo", "image/png", "image/png"],
+  ["notes.pdf", "application/pdf", "application/pdf"],
+  ["notes", "", ""],
+])("%s labelled %j counts as %j", (name, type, expected) => {
+  expect(fileType({ name, type })).toBe(expected);
 });

@@ -25,6 +25,8 @@ The OAuth app stays in **testing mode with ≤ 100 test users** (invited friends
 5. Thumbnails (and a small 512px image for AI).
 6. Delete nothing yet. Originals are kept until retention, but exports read the proxies.
 
+**In M1** (`media/prepare.py`): steps 1, 2, 4 and 5, without GPS. A file that can't be used becomes `skipped` with a code in `media_items.error`: `not_media`, `unsupported`, `broken`, `too_slow` (over 45 minutes) or `duplicate`. If our side keeps failing it becomes `failed` with `gave_up`. Place names (step 3) come later and need the original file.
+
 ## 4. Analysis
 **Local (CPU, per item):**
 - Quality: Laplacian-variance blur, optical-flow shake (per scene), exposure clipping, dark-frame detection.

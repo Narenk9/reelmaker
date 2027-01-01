@@ -9,8 +9,8 @@ from psycopg import Connection
 
 from reelmaker_worker.jobs.queue import FIRST_RETRY_AFTER
 
-# Must be longer than any job is allowed to run, or a working job is handed out twice.
-STALE_AFTER = timedelta(minutes=15)
+# Running jobs say they are alive every minute (jobs/runner.py).
+STALE_AFTER = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)

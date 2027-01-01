@@ -26,3 +26,21 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+  # Needs Supabase and the R2_ settings: docker compose --profile jobs up
+  worker-batch:
+    profiles: [jobs]
+    build: { context: services/worker, target: runtime }
+    command: ["python", "-m", "reelmaker_worker.jobs.runner"]
+    healthcheck: { disable: true }
+    environment:
+      AI_PROVIDER: mock
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:54322/postgres}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    read_only: true
+    volumes: [/tmp] # Uploads can be 4 GB, too big for memory.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

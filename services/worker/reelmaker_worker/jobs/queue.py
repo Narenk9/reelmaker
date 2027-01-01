@@ -46,6 +46,17 @@ class JobQueue:
                 (worker_id,),
             ).fetchone()
 
+    def beat(self, job: Job) -> bool:
+        """Says the job is still being worked on. False as in `succeed`."""
+        done = self._conn.execute(
+            """
+            update jobs set locked_at = now()
+            where id = %s and status = 'running' and locked_by = %s and attempts = %s
+            """,
+            (job.id, job.worker_id, job.attempt),
+        )
+        return done.rowcount == 1
+
     def succeed(self, job: Job) -> bool:
         """False if the job is no longer ours: it was given to another worker, or deleted."""
         done = self._conn.execute(

@@ -57,12 +57,12 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Implement with `FOR UPDATE SKIP LOCKED`
 
 ### 5. Ingest
-**Files:** `reelmaker_worker/media/probe.py`, `media/proxy.py`, `jobs/handlers/ingest.py`, `tests/media/`; ffmpeg is added to `services/worker/Dockerfile`
-**Consumes:** the queue, Storage. **Produces:** `ingest(media_id: UUID) -> None`, which writes proxy, thumbnail and metadata
-- [ ] Tests on small generated files: HEIC, rotated MOV, HDR, variable frame rate, and a text file renamed `.jpg`
-- [ ] Tests: proxy and thumbnail contain **no EXIF or GPS**; a second run changes nothing; a bad file becomes `skipped` with a reason; a file whose job ends as `dead` becomes `failed`, also when its worker was killed; duplicates within a project are dropped
-- [ ] Queue each file when its upload finishes, and run jobs with a time limit shorter than `STALE_AFTER` (15 min)
-- [ ] Implement `Storage` (R2 adapter plus an in-memory one for tests) and the handler
+**Files:** `reelmaker_worker/media/prepare.py`, `jobs/handlers/ingest.py`, `jobs/runner.py`, `storage.py`, `tests/media/`, `supabase/migrations/*_ingest.sql`; ffmpeg is added to `services/worker/Dockerfile`
+**Consumes:** the queue, Storage. **Produces:** `ingest(media_id, conn, storage) -> None`, which writes proxy, thumbnail and metadata
+- [x] Tests on small generated files: HEIC, rotated MOV, HDR, variable frame rate, and a text file renamed `.jpg`
+- [x] Tests: proxy and thumbnail contain **no EXIF or GPS**; a second run changes nothing; a bad file becomes `skipped` with a reason; a file whose job ends as `dead` becomes `failed`, also when its worker was killed; duplicates within a project are dropped
+- [x] Queue each file when its upload finishes. Running jobs say they are alive every minute, for up to an hour, because a long 4K clip can take more than 15 minutes
+- [x] Implement `Storage` (R2 adapter plus an in-memory one for tests) and the handler
 
 ### 6. Your own song
 **Files:** `apps/web/src/components/song-upload.tsx`, `reelmaker_worker/domain/music.py`, `reelmaker_worker/music/beats.py`, `reelmaker_worker/music/sections.py`, `jobs/handlers/music.py`
@@ -93,12 +93,14 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`
 - [ ] Tests: nothing is deleted at 6 days 23 hours; at 7 days originals, proxies, thumbnails and uploaded audio are gone from storage **and** the database while exports remain; exports go at 90 days; deleting an account leaves only the audit tombstone and unattributed spend; every deletion is audited
+- [ ] A project deleted while its files are being prepared leaves nothing behind in storage
 - [ ] Implement the sweep, delete project and delete account. Check that the privacy page (slice 2) matches what the app does, and add the backup period
 
 ### 11. Staging and observability
 **Files:** `.github/workflows/deploy-staging.yml`, `reelmaker_worker/logging.py`, Sentry setup in both apps
 - [ ] Tests: each log line has `project_id` and `job_id`, with `user_id` hashed; Sentry events carry no filenames or email addresses
 - [ ] Allow uploads to the R2 bucket only from the app's own address (CORS: `PUT`, `POST`, `GET`, `DELETE`, exposing `ETag`). The development bucket allows any address
+- [ ] Start a worker (`jobs/runner.py: drain`) when an upload finishes
 - [ ] Every 5 minutes, run the sweeper and start a worker if any queued job is due. Otherwise a retry has nobody to run it
 - [ ] Deploy to the host chosen in SP5. The owner creates the accounts and secrets
 

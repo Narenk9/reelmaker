@@ -1,7 +1,5 @@
-"""The queue against a real Postgres. `make check-db` runs these; elsewhere they are skipped."""
+"""The queue against a real Postgres."""
 
-import os
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -9,30 +7,10 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from psycopg.conninfo import conninfo_to_dict
 
 from reelmaker_worker.jobs.queue import FIRST_RETRY_AFTER, Job, JobQueue
 from reelmaker_worker.jobs.sweeper import STALE_AFTER, SweepResult, sweep
-
-URL = os.environ.get("TEST_DATABASE_URL")
-LOCAL_HOSTS = {"127.0.0.1", "localhost", "supabase_db_reelmaker"}
-
-pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
-
-
-def connect() -> psycopg.Connection[Any]:
-    assert URL
-    assert conninfo_to_dict(URL).get("host") in LOCAL_HOSTS, "only for a local test database"
-    return psycopg.connect(URL, autocommit=True)
-
-
-@pytest.fixture
-def db() -> Iterator[psycopg.Connection[Any]]:
-    with connect() as conn:
-        left = conn.execute("select count(*) from jobs").fetchone()
-        assert left == (0,), "the test database already has jobs: run `supabase db reset`"
-        yield conn
-        conn.execute("delete from jobs")
+from tests.integration.conftest import connect
 
 
 def add(db: psycopg.Connection[Any], *, max_attempts: int = 3) -> UUID:
