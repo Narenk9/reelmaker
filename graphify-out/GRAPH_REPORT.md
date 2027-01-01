@@ -1,17 +1,17 @@
 # Graph Report - reel_maker  (2027-01-01)
 
 ## Corpus Check
-- 180 files · ~52,591 words
+- 183 files · ~54,837 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 12, .example 1, .csv 1)
 
 ## Summary
-- 1268 nodes · 2367 edges · 103 communities (73 shown, 30 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 92 edges (avg confidence: 0.92)
+- 1299 nodes · 2457 edges · 111 communities (77 shown, 34 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 98 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `53ddf862`
+- Built from commit: `ef774b11`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,7 +20,7 @@
 - 20261231000000_initial_schema.sql
 - with
 - sign.ts
-- ingest.py
+- test_simple_cut.py
 - ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)
 - ADR-0006: Google sign-in with magic-link fallback; invite allow-list
 - worker-api
@@ -36,7 +36,7 @@
 - updates
 - package.json
 - pull_request_template.md
-- test_simple_cut.py
+- simple_cut.py
 - CLAUDE.md: reelmaker
 - docs/README.md
 - EDIT ENGINE: AI director, code editor
@@ -79,18 +79,18 @@
 - ADR-0010: Gemini for all AI roles, behind an adapter, with an evaluation harness
 - ADR-0024: The user can choose the song section before the reel is made
 - vitest
-- next
+- react
 - web/package.json
 - docs/README.md
-- runner.py
+- MusicAnalysis
 - health.test.ts
 - privacy/page.tsx
 - pg_temp.file
 - test_music.py
 - ADR-0026: Our own section finder replaces All-In-One
-- test_queue.py
+- runner.py
 - ERD.md
-- prepare.py
+- dependencies
 - ARCHITECTURE
 - GIT_WORKFLOW.md
 - GIT WORKFLOW: AI implements via PRs, you merge
@@ -100,6 +100,14 @@
 - UX: screens and interactions (mobile-first)
 - ADR-0013: Five-part brief and a small v1 visual vocabulary
 - 0015-production-ready-definition.md
+- export_schemas.py
+- domain/music.py
+- scripts
+- test_every_reel_keeps_the_rules
+- eslint-config-next
+- ADR-0031: Cuts follow the song's hits, not only its beats
+- media
+- CONTEXT.md
 
 ## God Nodes (most connected - your core abstractions)
 1. `BadFile` - 28 edges
@@ -109,9 +117,9 @@
 5. `public.projects` - 23 edges
 6. `drain()` - 21 edges
 7. `MusicAnalysis` - 20 edges
-8. `simple_cut()` - 20 edges
-9. `JobQueue` - 20 edges
-10. `Moment` - 19 edges
+8. `JobQueue` - 20 edges
+9. `Window` - 19 edges
+10. `simple_cut()` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `1. Inputs` --references--> `MusicAnalysis`  [INFERRED]
@@ -120,15 +128,15 @@
   docs/plans/M1-walking-skeleton.md → services/worker/reelmaker_worker/storage.py
 - `1. Principles` --references--> `Storage`  [INFERRED]
   docs/ARCHITECTURE.md → services/worker/reelmaker_worker/storage.py
-- `simple_cut()` --uses--> `Window`  [INFERRED]
+- `_edl()` --uses--> `Window`  [INFERRED]
   services/worker/reelmaker_worker/engine/simple_cut.py → services/worker/reelmaker_worker/domain/music.py
-- `simple_cut()` --uses--> `MusicAnalysis`  [INFERRED]
+- `simple_cut()` --uses--> `Window`  [INFERRED]
   services/worker/reelmaker_worker/engine/simple_cut.py → services/worker/reelmaker_worker/domain/music.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (103 total, 30 thin omitted)
+## Communities (111 total, 34 thin omitted)
 
 ### Community 0 - "UX: screens and interactions (mobile-first)"
 Cohesion: 0.09
@@ -146,9 +154,9 @@ Nodes (51): concurrency, cancel-in-progress, group, runs-on, steps, timeout-minu
 Cohesion: 0.19
 Nodes (14): POST(), POST(), PART_BYTES, pendingFile(), refuse(), hasArrived(), PendingFile, signUpload() (+6 more)
 
-### Community 4 - "ingest.py"
-Cohesion: 0.17
-Nodes (6): ingest(), _skip(), analyse_song(), _saved_window(), Storage, overtaken()
+### Community 4 - "test_simple_cut.py"
+Cohesion: 0.23
+Nodes (20): cut(), photos(), song(), test_a_big_trip_is_covered_from_start_to_end(), test_a_break_in_the_beat_keeps_the_pace(), test_a_few_photos_make_a_shorter_reel(), test_a_trip_of_short_clips_still_fills_the_reel(), test_an_even_song_is_cut_evenly_on_the_beat() (+12 more)
 
 ### Community 5 - "ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)"
 Cohesion: 0.22
@@ -167,12 +175,12 @@ Cohesion: 0.10
 Nodes (19): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+11 more)
 
 ### Community 9 - "test_prepare.py"
-Cohesion: 0.19
-Nodes (22): prepare(), BadFile, ffmpeg(), video(), assert_no_private_data(), stream(), test_a_16_bit_grey_photo_keeps_its_shades(), test_a_changing_frame_rate_becomes_constant() (+14 more)
+Cohesion: 0.09
+Nodes (29): _even(), _photo(), _photo_time(), prepare(), _rate(), _srgb(), _video(), _video_time() (+21 more)
 
 ### Community 10 - "Slices"
-Cohesion: 0.11
-Nodes (19): 10. Retention and deletion, 11. Staging and observability, 12. End-to-end test, 1. Invite-only sign-in, 2. Projects and consent, 3. Device upload, 4. Job queue, 5. Ingest (+11 more)
+Cohesion: 0.10
+Nodes (20): 10. Retention and deletion, 11. Staging and observability, 12. End-to-end test, 1. Invite-only sign-in, 2. Projects and consent, 3. Device upload, 4. Job queue, 5. Ingest (+12 more)
 
 ### Community 11 - "BUDGET (₹3,000/month cap; ~₹88/USD; researched 2026-12-30, verify)"
 Cohesion: 0.13
@@ -210,9 +218,9 @@ Nodes (10): devDependencies, prettier@3.10.3, engines, node, name, packageManage
 Cohesion: 0.20
 Nodes (9): AI / engine / prompt changes, Changes, Cost impact, Docs, In plain words, Screenshots / video (UI changes), Security & privacy checklist, Tests (+1 more)
 
-### Community 20 - "test_simple_cut.py"
-Cohesion: 0.07
-Nodes (36): EDL, Moment, MusicRef, Slot, render(), Act, _comfort(), _longest() (+28 more)
+### Community 20 - "simple_cut.py"
+Cohesion: 0.17
+Nodes (10): EDL, Moment, MusicRef, Slot, _edl(), _frames(), _parts(), _share_out() (+2 more)
 
 ### Community 21 - "CLAUDE.md: reelmaker"
 Cohesion: 0.25
@@ -247,8 +255,8 @@ Cohesion: 0.29
 Nodes (7): AI, Dev methodology and agent context, Infrastructure, Music and editing references, Music licensing, RESOURCES (verify licences and activity before depending), Vision models (CPU)
 
 ### Community 30 - "uploader.tsx"
-Cohesion: 0.14
-Nodes (26): addFiles(), removeFile(), Project(), ask(), createUppy(), finished(), isVisibleAndOnline(), Row (+18 more)
+Cohesion: 0.15
+Nodes (25): addFiles(), removeFile(), ask(), createUppy(), finished(), isVisibleAndOnline(), Row, sleep() (+17 more)
 
 ### Community 31 - "MUSIC"
 Cohesion: 0.33
@@ -295,20 +303,20 @@ Cohesion: 0.50
 Nodes (3): Develop, reelmaker, Run it
 
 ### Community 43 - "SP2 findings: music (2026-12-31)"
-Cohesion: 0.40
+Cohesion: 0.33
 Nodes (5): Consequences, Extra: skipping a slow intro, Licences, Results, SP2 findings: music (2026-12-31)
 
 ### Community 45 - "SP6 findings: uploads from a phone (2027-01-01)"
-Cohesion: 0.25
-Nodes (6): RISKS, Consequences, Method, Not tested, Results, SP6 findings: uploads from a phone (2027-01-01)
+Cohesion: 0.40
+Nodes (5): Consequences, Method, Not tested, Results, SP6 findings: uploads from a phone (2027-01-01)
 
 ### Community 48 - "createClient"
-Cohesion: 0.25
-Nodes (11): confirmLink(), emailLink(), signInWithGoogle(), signOut(), GET(), SignIn(), authMessage(), AuthProblem (+3 more)
+Cohesion: 0.18
+Nodes (16): confirmLink(), emailLink(), signInWithGoogle(), signOut(), GET(), SignIn(), Home(), ProjectsLayout() (+8 more)
 
 ### Community 56 - "test_ingest.py"
-Cohesion: 0.11
-Nodes (22): drain(), as_user(), MemoryStorage, storage(), item(), make_due(), ready(), test_a_file_deleted_meanwhile_is_ignored() (+14 more)
+Cohesion: 0.08
+Nodes (29): drain(), Prepared, as_user(), db(), MemoryStorage, project(), storage(), item() (+21 more)
 
 ### Community 59 - "Supabase"
 Cohesion: 0.50
@@ -327,8 +335,8 @@ Cohesion: 0.50
 Nodes (3): GRAPHIFY_QUERY_LOG_DISABLE, uv, graphify
 
 ### Community 65 - "song-upload.tsx"
-Cohesion: 0.25
-Nodes (12): finishSong(), startSong(), persist(), send(), sleep(), SongUpload(), submit(), clock() (+4 more)
+Cohesion: 0.23
+Nodes (13): finishSong(), startSong(), Project(), persist(), send(), sleep(), SongUpload(), submit() (+5 more)
 
 ### Community 66 - "server.ts"
 Cohesion: 0.35
@@ -354,17 +362,17 @@ Nodes (4): ADR-0024: The user can choose the song section before the reel is mad
 Cohesion: 0.33
 Nodes (3): nextConfig, vitest@5.1.2, vitest
 
-### Community 73 - "next"
-Cohesion: 0.21
-Nodes (8): react@19.3.1, metadata, Home(), ProjectsLayout(), NOT_INVITED, isInvited(), next, react
+### Community 73 - "react"
+Cohesion: 0.33
+Nodes (3): react@19.3.1, metadata, react
 
 ### Community 74 - "web/package.json"
-Cohesion: 0.06
-Nodes (44): config, dependencies, @aws-sdk/client-s3@3.1200.0, @aws-sdk/s3-request-presigner@3.1200.0, next@16.5.3, react-dom@19.3.1, @reelmaker/schemas@workspace:*, @supabase/ssr@0.12.7 (+36 more)
+Cohesion: 0.15
+Nodes (18): devDependencies, eslint@^9, tailwindcss@4.3.5, @tailwindcss/postcss@4.3.5, @types/node@26.6.12, @types/react@19.3.4, @types/react-dom@19.3.0, typescript@^6 (+10 more)
 
-### Community 76 - "runner.py"
-Cohesion: 0.11
-Nodes (5): _alive(), connect(), main(), storage_from_env(), R2Storage
+### Community 76 - "MusicAnalysis"
+Cohesion: 0.15
+Nodes (8): Hit, MusicAnalysis, Window, _cut_times(), _pace(), analyses(), quick(), test_uneven_bars_fall_back_to_beats()
 
 ### Community 78 - "health.test.ts"
 Cohesion: 0.28
@@ -375,24 +383,24 @@ Cohesion: 0.40
 Nodes (5): KEPT, metadata, Privacy(), SERVICES, Table()
 
 ### Community 81 - "test_music.py"
-Cohesion: 0.06
-Nodes (34): beats_per_bar(), cut_points(), MusicAnalysis, Window, _grid(), analyse(), load_audio(), find_beats() (+26 more)
+Cohesion: 0.07
+Nodes (31): BadFile, run(), analyse(), load_audio(), find_beats(), _model(), find_hits(), _listen() (+23 more)
 
 ### Community 82 - "ADR-0026: Our own section finder replaces All-In-One"
 Cohesion: 0.50
 Nodes (4): ADR-0026: Our own section finder replaces All-In-One, Consequences, Context, Decision
 
-### Community 84 - "test_queue.py"
-Cohesion: 0.12
-Nodes (21): Job, JobQueue, sweep(), SweepResult, connect(), db(), project(), add() (+13 more)
+### Community 84 - "runner.py"
+Cohesion: 0.06
+Nodes (30): ingest(), _skip(), analyse_song(), _saved_window(), Job, JobQueue, _alive(), connect() (+22 more)
 
 ### Community 86 - "ERD.md"
 Cohesion: 0.67
 Nodes (3): ERD: Supabase Postgres schema, Invariants, RLS policies (summary)
 
-### Community 90 - "prepare.py"
-Cohesion: 0.11
-Nodes (9): _even(), _photo(), _photo_time(), Prepared, _rate(), _srgb(), _video(), _video_time() (+1 more)
+### Community 90 - "dependencies"
+Cohesion: 0.12
+Nodes (17): dependencies, @aws-sdk/client-s3@3.1200.0, @aws-sdk/s3-request-presigner@3.1200.0, next@16.5.3, react-dom@19.3.1, @reelmaker/schemas@workspace:*, @supabase/ssr@0.12.7, @supabase/supabase-js@2.121.0 (+9 more)
 
 ### Community 93 - "ARCHITECTURE"
 Cohesion: 0.17
@@ -422,16 +430,32 @@ Nodes (4): Interaction rules, Screens, UX: screens and interactions (mobile-firs
 Cohesion: 0.67
 Nodes (3): ADR-0013: Five-part brief and a small v1 visual vocabulary, Consequences, Decision
 
+### Community 103 - "export_schemas.py"
+Cohesion: 0.22
+Nodes (5): render(), Act, test_act_rejects_a_share_outside_the_reel(), test_act_rejects_unknown_fields_such_as_timings(), test_schema_export_is_deterministic_and_contains_every_model()
+
+### Community 105 - "scripts"
+Cohesion: 0.33
+Nodes (6): scripts, build, dev, lint, test, typecheck
+
+### Community 107 - "eslint-config-next"
+Cohesion: 0.50
+Nodes (3): config, eslint-config-next@16.5.3, eslint-config-next
+
+### Community 108 - "ADR-0031: Cuts follow the song's hits, not only its beats"
+Cohesion: 0.50
+Nodes (4): ADR-0031: Cuts follow the song's hits, not only its beats, Consequences, Context, Decision
+
 ## Knowledge Gaps
 - **3 isolated node(s):** `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 548 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 562 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **34 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Storage` connect `ingest.py` to `Slices`, `test_ingest.py`, `runner.py`, `ARCHITECTURE`?**
-  _High betweenness centrality (0.093) - this node is a cross-community bridge._
+- **Why does `Storage` connect `runner.py` to `Slices`, `test_ingest.py`, `ARCHITECTURE`?**
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
 - **Are the 10 inferred relationships involving `BadFile` (e.g. with `ingest()` and `analyse_song()`) actually correct?**
   _`BadFile` has 10 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv` to the rest of the system?**
@@ -439,8 +463,8 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `UX: screens and interactions (mobile-first)` be split into smaller, more focused modules?**
   _Cohesion score 0.08859357696567 - nodes in this community are weakly interconnected._
 - **Why does `ARCHITECTURE` connect `ARCHITECTURE` to `ARCHITECTURE.md`?**
-  _High betweenness centrality (0.072) - this node is a cross-community bridge._
-- **Are the 15 inferred relationships involving `MemoryStorage` (e.g. with `test_a_file_deleted_meanwhile_is_ignored()` and `test_a_file_survives_storage_being_down()`) actually correct?**
-  _`MemoryStorage` has 15 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.090) - this node is a cross-community bridge._
 - **Should `20261231000000_initial_schema.sql` be split into smaller, more focused modules?**
   _Cohesion score 0.0519311911716975 - nodes in this community are weakly interconnected._
+- **Why does `MusicAnalysis` connect `MusicAnalysis` to `test_simple_cut.py`, `simple_cut.py`, `EDIT ENGINE: AI director, code editor`, `test_ingest.py`, `test_music.py`, `domain/music.py`?**
+  _High betweenness centrality (0.085) - this node is a cross-community bridge._
