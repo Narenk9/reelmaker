@@ -12,8 +12,10 @@ import psycopg
 import pytest
 
 from reelmaker_worker.jobs import runner
+from reelmaker_worker.jobs.handlers.ingest import ingest
 from reelmaker_worker.jobs.queue import JobQueue
 from reelmaker_worker.jobs.sweeper import STALE_AFTER, SweepResult, sweep
+from reelmaker_worker.media.prepare import BadFile, Prepared
 from reelmaker_worker.storage import Storage
 from tests.media.make import MARKERS, jpeg_size, photo, video
 
@@ -143,6 +145,38 @@ def test_bad_files_and_copies_are_skipped(db: Db, storage: MemoryStorage, tmp_pa
     assert item(db, first, "status") == ("ingested",)
     assert item(db, copy, "status, error, proxy_key") == ("skipped", "duplicate", None)
     assert db.execute("select distinct status from jobs").fetchall() == [("succeeded",)]
+
+
+def test_a_file_that_failed_does_not_block_its_copy(
+    db: Db, storage: MemoryStorage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = upload(db, storage, photo(tmp_path / "a.jpg"))
+    db.execute("update jobs set max_attempts = 1")
+    with monkeypatch.context() as broken:
+        broken.setattr(storage, "upload", lambda *_: 1 / 0)
+        runner.drain(db, storage, "w1")
+    assert item(db, first, "status, error") == ("failed", "gave_up")
+    copy = upload(db, storage, tmp_path / "a.jpg")
+    (tmp_path / "text.jpg").write_text("just some text")
+    broken_files = [upload(db, storage, tmp_path / "text.jpg") for _ in range(2)]
+    runner.drain(db, storage, "w1")
+    assert item(db, copy, "status") == ("ingested",)
+    assert [item(db, bad, "error") for bad in broken_files] == [("not_media",)] * 2
+
+
+def test_a_late_worker_cannot_undo_a_finished_file(
+    db: Db, storage: MemoryStorage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shot = upload(db, storage, photo(tmp_path / "a.jpg"))
+
+    def overtaken(source: Path, folder: Path) -> Prepared:
+        monkeypatch.undo()
+        ingest(str(shot), db, storage)  # Another worker finishes the file first.
+        raise BadFile("too_slow")
+
+    monkeypatch.setattr("reelmaker_worker.jobs.handlers.ingest.prepare", overtaken)
+    runner.drain(db, storage, "w1")
+    assert item(db, shot, "status, error, sha256 is not null") == ("ingested", None, True)
 
 
 def test_a_file_survives_storage_being_down(db: Db, storage: MemoryStorage, tmp_path: Path) -> None:

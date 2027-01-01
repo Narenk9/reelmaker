@@ -86,7 +86,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 
 ### 9. Progress and download
 **Files:** `apps/web/src/app/projects/[id]/`, `apps/web/src/lib/events.ts`
-- [ ] Tests: another user receives no events; reloading the page restores progress; skipped files are listed by name
+- [ ] Tests: another user receives no events; reloading the page restores progress; skipped and failed files are listed by name with a reason, and can be removed (until then they show as "Uploaded")
 - [ ] Implement Realtime progress, the player, "Save video" for both exports, and the card with the song title and start time
 
 ### 10. Retention and deletion

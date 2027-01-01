@@ -47,7 +47,7 @@ def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
         update media_items set status = 'ingested', error = null, kind = %s, width = %s,
           height = %s, duration_s = %s, fps = %s, hdr = %s, captured_at = %s, proxy_key = %s,
           thumb_key = %s
-        where id = %s
+        where id = %s and status in ('uploaded', 'failed')
         """,
         (
             *(made.kind, made.width, made.height, made.duration_s, made.fps, made.hdr),
@@ -57,6 +57,10 @@ def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
 
 
 def _skip(conn: Connection[Any], media_id: str, reason: str) -> None:
+    # Without its checksum, a file that can't be used doesn't block a good copy of itself. The
+    # status is checked because another worker may have finished the file in the meantime.
     conn.execute(
-        "update media_items set status = 'skipped', error = %s where id = %s", (reason, media_id)
+        "update media_items set status = 'skipped', error = %s, sha256 = null"
+        " where id = %s and status in ('uploaded', 'failed')",
+        (reason, media_id),
     )

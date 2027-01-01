@@ -17,7 +17,7 @@ end $$;
 create function public.fail_media_of_dead_job() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  update public.media_items m set status = 'failed', error = 'gave_up'
+  update public.media_items m set status = 'failed', error = 'gave_up', sha256 = null
     where m.id::text = new.payload ->> 'media_id' and m.status = 'uploaded';
   return null;
 end $$;
