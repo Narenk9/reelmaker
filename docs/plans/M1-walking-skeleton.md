@@ -97,6 +97,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 ### 11. Staging and observability
 **Files:** `.github/workflows/deploy-staging.yml`, `reelmaker_worker/logging.py`, Sentry setup in both apps
 - [ ] Tests: each log line has `project_id` and `job_id`, with `user_id` hashed; Sentry events carry no filenames or email addresses
+- [ ] Allow uploads to the R2 bucket only from the app's own address (CORS: `PUT`, `POST`, `GET`, `DELETE`, exposing `ETag`). The development bucket allows any address
 - [ ] Deploy to the host chosen in SP5. The owner creates the accounts and secrets
 
 ### 12. End-to-end test

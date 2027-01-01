@@ -9,7 +9,7 @@ import Uppy, {
 } from "@uppy/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addFiles, removeFile } from "@/app/projects/actions";
 import { PART_BYTES } from "@/lib/storage/parts";
 import {
@@ -82,6 +82,7 @@ export function Uploader({
   );
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const open = useRef(false); // Whether this screen is still showing.
 
   const show = (id: string, state: string) =>
     setRows((all) =>
@@ -91,6 +92,7 @@ export function Uploader({
   // Uppy holds exactly the unfinished files, each named by its id in our database.
   useEffect(() => {
     const tries = new Map<string, number>();
+    open.current = true;
     let screenLock: Promise<WakeLockSentinel | undefined> | undefined;
 
     function keepScreenOn() {
@@ -181,6 +183,7 @@ export function Uploader({
     window.addEventListener("beforeunload", warn);
     return () => {
       // Leaving the page inside the app. Without this screen nobody would finish the files.
+      open.current = false;
       uppy.cancelAll();
       letScreenSleep();
       uppy.off("upload", keepScreenOn);
@@ -207,6 +210,7 @@ export function Uploader({
         bytes: file.size,
       })),
     ).catch(() => null);
+    if (!open.current) return;
     if (!answers) {
       setFailed(true);
       setBusy(uppy.getFiles().length > 0);
@@ -238,6 +242,9 @@ export function Uploader({
       ready.map(async ({ id, key, file }) => {
         // A file chosen again may have arrived just before the page was closed.
         if (known.has(id) && (await finished(key))) return show(id, UPLOADED);
+        // Meanwhile the screen may have closed, or the same file may have been chosen again.
+        if (!open.current || uppy.getFiles().some((other) => other.name === id))
+          return;
         uppy.addFile({
           name: id,
           type: fileType(file),
@@ -246,6 +253,7 @@ export function Uploader({
         });
       }),
     );
+    if (!open.current) return;
     setBusy(uppy.getFiles().length > 0);
     uppy.upload().catch(() => {});
   }
