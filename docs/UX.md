@@ -3,7 +3,7 @@
 ## Screens
 1. **Sign in:** "Continue with Google" (primary) · "Email me a link" (fallback). Not invited → "Ask the owner for an invite".
 2. **Projects:** list with status chips, a "New reel" button, and remaining quota ("2 of 3 reels left this month").
-3. **Add media:** three tiles: *From this device* · *Google Drive* · *Google Photos* (the last two behind feature flags until M5). Progress per file, resumable. Note: "Keep this page open while your files upload. If you leave, the upload pauses and continues when you come back." ([SP6](spikes/SP6.md)) Consent checkbox the first time: "I have permission to use photos and videos of people in them."
+3. **Add media:** three tiles: *From this device* · *Google Drive* · *Google Photos* (the last two behind feature flags until M5). Progress per file, resumable. Note: "Keep this page open while your files upload. If you leave, the upload pauses and continues when you come back." ([SP6](spikes/SP6.md)) Consent is asked once, on the first "New reel": permission from the people in the files, and being 18 or older.
 4. **Song:** *I'll add a song in Instagram/YouTube* (default, [ADR-0030](adr/0030-own-song-first.md)): upload the file for timing, plus the song title. Tabs: *My own file* · *Library* (mood filters, 15s previews; M4). Short licensing explainer. Once the song is analysed, a **section picker** ([ADR-0024](adr/0024-choose-song-section-first.md)): waveform with the best 60s highlighted, play, drag (snaps to a downbeat), up to 5 suggested sections, and *Start from the beginning*. Skippable: the best section is preselected.
 5. **Brief** (one screen, all optional, smart defaults):
    - Mood: Cinematic · Fun & energetic · Nostalgic · Chill · Romantic · free text

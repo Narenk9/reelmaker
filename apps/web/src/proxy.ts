@@ -4,7 +4,7 @@ import { cookieOptions, supabaseEnv } from "@/lib/supabase/env";
 
 // Everything else needs a signed-in user. Whether they are invited is checked
 // in the database, so a revoked invite takes effect at once.
-const PUBLIC = ["/sign-in", "/auth/confirm", "/auth/callback"];
+const PUBLIC = ["/sign-in", "/privacy", "/auth/confirm", "/auth/callback"];
 
 /** Keeps the session fresh and sends signed-out visitors to the sign-in page. */
 export async function proxy(request: NextRequest) {

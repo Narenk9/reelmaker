@@ -32,6 +32,7 @@ erDiagram
   PROFILES { uuid id PK "= auth.users.id"
     text email
     text display_name
+    timestamptz consented_at "asked once"
     text role "owner|member"
     int quota_reels_month
     int quota_refinements_per_reel
