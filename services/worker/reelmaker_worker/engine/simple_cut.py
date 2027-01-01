@@ -165,7 +165,12 @@ def _make_room(
     kept = {last: hits[-1]}
     for a, b in pairwise([*fixed, last]):
         if b - a > longest:
-            kept |= {f: points[f] for f in points if a + MIN_SLOT <= f <= b - MIN_SLOT}
+            inside = [f for f in points if a + MIN_SLOT <= f <= b - MIN_SLOT]
+            kept |= {f: points[f] for f in inside}
+            for c, d in pairwise([a, *inside, b]):  # For short clips, hits can be too far apart.
+                parts = -(-(d - c) // longest)
+                for n in range(1, parts if (d - c) // parts >= MIN_SLOT else 1):
+                    kept[c + n * (d - c) // parts] = hits[0].model_copy(update=OFF_BEAT)
         if b != last:
             near = points[min(points, key=lambda f: abs(f - b))]
             kept[b] = points.get(b) or near.model_copy(update=OFF_BEAT)

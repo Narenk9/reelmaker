@@ -7,11 +7,13 @@ create function public.song_hits(project uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('key', a.audio_key, 'title', a.platform_song_title,
       'preview', a.preview_key, 'start', a.window_start_s,
-      'end', (  -- The reel ends on a downbeat (ADR-0029)
+      -- The reel ends on a downbeat (ADR-0029). Without one near the end, the bars are
+      -- unreliable, and it can end on any beat (ADR-0026).
+      'end', (
         select coalesce(max((h ->> 'time_s')::numeric), a.window_end_s)
           from jsonb_array_elements(m.energy) h
           where h ->> 'kind' = 'downbeat'
-            and (h ->> 'time_s')::numeric between a.window_start_s + 30 and a.window_end_s),
+            and (h ->> 'time_s')::numeric between a.window_end_s - 5 and a.window_end_s),
       'cuts', a.user_cuts, 'hits', (
         select coalesce(jsonb_agg(jsonb_build_array(h -> 'time_s', h -> 'strength') order by n), '[]')
           from jsonb_array_elements(m.energy) with ordinality as hits (h, n)

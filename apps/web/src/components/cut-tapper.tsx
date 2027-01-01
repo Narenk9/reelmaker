@@ -129,13 +129,26 @@ export function CutTapper({
     };
   });
   useEffect(() => {
+    let used = false;
     const onKey = (event: KeyboardEvent) => {
       if (event.code !== "Space") return;
-      if (event.repeat || press.current(document.activeElement))
+      if (event.repeat || press.current(document.activeElement)) {
         event.preventDefault();
+        used = true;
+      }
+    };
+    // Firefox still clicks the focused button when the key is released.
+    const onRelease = (event: KeyboardEvent) => {
+      if (event.code !== "Space") return;
+      if (used) event.preventDefault();
+      used = false;
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keyup", onRelease);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onRelease);
+    };
   }, []);
 
   const stop = useRef(finish);
@@ -147,6 +160,7 @@ export function CutTapper({
     const sound = audio.current!;
     let frame = 0;
     const follow = () => {
+      if (sound.ended) return stop.current();
       // A new link starts from zero, which isn't where the user is.
       if (sound.paused) {
         frame = requestAnimationFrame(follow);
@@ -156,7 +170,7 @@ export function CutTapper({
       at.current = time;
       line.current!.style.left = `${((time - start) / (end - start)) * 100}%`;
       if (mode === "watching") setPicture(cuts.filter((t) => t <= time).length);
-      if (time >= end || sound.ended) stop.current();
+      if (time >= end) stop.current();
       else frame = requestAnimationFrame(follow);
     };
     frame = requestAnimationFrame(follow);

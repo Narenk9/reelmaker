@@ -271,6 +271,19 @@ def test_too_few_moments_still_keep_the_users_first_cuts() -> None:
     assert cuts_of(edl)[:-1] == pytest.approx(off_bar[:28], abs=0.021)
 
 
+@pytest.mark.parametrize("bpm", [60, 100, 120, 140])
+@pytest.mark.parametrize("seconds", [0.7, 0.8, 1.1])
+def test_taps_dont_shorten_a_trip_of_short_clips(bpm: float, seconds: float) -> None:
+    clips = [video(f"v{n}", seconds) for n in range(200)]
+    music, window = song(bpm)
+    beats = [b for b in music.beats if window.start_s + 1 < b < window.end_s - 1]
+    tapped = beats[::3]
+    edl = simple_cut(clips, music, window, "song", tapped)
+    assert edl.duration > 60 - 4 * 60 / bpm - FRAME
+    kept = sum(min(abs(c - t) for c in cuts_of(edl)) < 0.02 for t in tapped)
+    assert kept >= 0.9 * len(tapped)
+
+
 def test_golden_reel() -> None:
     lengths = [None, None, 3.2, None, 12, 0.9, None, None, 1.4, 30, None, 2.1]
     moments = [
