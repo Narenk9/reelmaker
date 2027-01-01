@@ -85,7 +85,7 @@ Direct posting to Instagram/YouTube; aspect ratios other than 9:16; lyrics, stic
 - OQ-5: Smart-crop quality (face/saliency tracking) on landscape clips.
 - OQ-6: Google Drive Picker + Photos Picker API flows in "testing" mode with ≤ 100 users. Token lifetimes.
 - OQ-7: Exact quality thresholds for the metrics.
-- OQ-8: What to do when the song is shorter than 60s, or the media can't fill 60s.
+- OQ-8: What to do when the song is shorter than 60s. (Too little media is answered: a shorter reel, [ADR-0029](adr/0029-shorter-reel.md).)
 - OQ-9: May a photo opener run up to 3s, or does the 2s photo limit win?
 - OQ-10: Is the R3 self-check part of v1? It is costed in BUDGET but has no place in the first-cut flow or its 60s target.
 
