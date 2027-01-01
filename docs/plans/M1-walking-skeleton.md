@@ -17,7 +17,7 @@
 SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can start before them.
 
 ## Questions for the owner
-1. **Too little media:** what should M1 do when the media can't fill 60s? I suggest a shorter reel ending on a downbeat, with a note in the UI. (OQ-8)
+1. **Too little media:** answered. The reel is shorter, ends on a downbeat and the UI says why ([ADR-0029](../adr/0029-shorter-reel.md)). The shortest allowed length is still open.
 2. **First library track:** which song? It must be at least 60s long, and I need its licence page saved.
 3. **Wording:** the consent text and privacy page need your approval before they ship.
 
@@ -72,7 +72,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 ### 7. Beat-synced cut
 **Files:** `reelmaker_worker/domain/edl.py`, `reelmaker_worker/engine/simple_cut.py`, `tests/engine/test_simple_cut.py`
 **Produces:** `EDL`, `Slot`, and `simple_cut(moments: list[Moment], music: MusicAnalysis, seed: int) -> EDL`
-- [ ] Property tests: every cut is within one frame of a downbeat; slots are contiguous from 0; items are in capture order; photos last ≤ 2s; no source range exceeds its clip; the same inputs give the same EDL
+- [ ] Property tests: every cut is within one frame of a downbeat; slots are contiguous from 0; items are in capture order; photos last ≤ 2s; too little media gives a shorter reel that ends on a downbeat; no source range exceeds its clip; the same inputs give the same EDL
 - [ ] Golden test: one fixture produces the committed `tests/golden/simple_cut.json`
 - [ ] Implement, export the schema and regenerate the TypeScript types
 
