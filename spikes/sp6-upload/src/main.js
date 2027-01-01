@@ -22,12 +22,13 @@ u.on("upload-success", f => { chain = chain.then(async () => { for (;;) try { co
 u.on("upload-error", (f, e) => { log("error", { key: f?.meta.key, msg: String(e?.message).slice(0, 120), hidden: document.hidden }); setTimeout(() => { if (!done && navigator.onLine && !document.hidden) { log("retry"); u.retryAll(); } }, 4000); });
 const again = () => { if (total && !done && !document.hidden && u.getFiles().some(f => f.error)) { log("retry"); u.retryAll(); } };
 const steps = [["Now open another app, such as Instagram, for 1 minute. Then come back here.", "hide"], ["Now lock your phone for 1 minute. Then unlock it and come back here.", "hide"], ["Now turn on airplane mode for 30 seconds, then turn it off again.", "net"]];
-let step = 0, hid = 0, off = 0;
-function nextStep() { step++; if (done) return; $("task").textContent = step < steps.length ? `Step ${step + 1} of 3: ${steps[step][0]}` : "All 3 steps done. Keep this page open until the upload finishes."; log("step", { step }); }
-document.addEventListener("visibilitychange", () => { log(document.hidden ? "hidden" : "visible", { pct: u.getState().totalProgress }); if (document.hidden) hid = Date.now(); else { again(); if (steps[step]?.[1] === "hide" && Date.now() - hid > 20000) nextStep(); } });
-addEventListener("offline", () => { off = Date.now(); log("offline"); }); addEventListener("online", () => { log("online"); setTimeout(again, 2000); if (steps[step]?.[1] === "net" && Date.now() - off > 10000) nextStep(); });
+let step = -1, hid = Infinity, off = Infinity, live = false;
+function nextStep() { step++; showStep(); }
+function showStep() { if (done) return; live = true; hid = off = Infinity; $("task").textContent = step < steps.length ? `Step ${step + 1} of 3: ${steps[step][0]}` : "All 3 steps done. Keep this page open until the upload finishes."; log("step", { step }); }
+document.addEventListener("visibilitychange", () => { log(document.hidden ? "hidden" : "visible", { pct: u.getState().totalProgress }); if (document.hidden) hid = Date.now(); else { again(); if (live && steps[step]?.[1] === "hide" && Date.now() - hid > 20000) nextStep(); } });
+addEventListener("offline", () => { off = Date.now(); log("offline"); }); addEventListener("online", () => { log("online"); setTimeout(again, 2000); if (live && steps[step]?.[1] === "net" && Date.now() - off > 10000) nextStep(); });
 addEventListener("pagehide", () => log("pagehide"));
-function finish() { done = true; log("finished", { good, bad, step }); show(); $("task").textContent = `Finished: ${good} of ${total} files arrived complete.` + (step < 3 ? " It was too quick to try every step. Please choose another long video to continue." : " Tell Claude it's done."); if (step < 3) { $("pick").hidden = false; document.querySelector("label.b").textContent = "Choose another long video"; $("f").value = ""; } }
+function finish() { done = true; live = false; log("finished", { good, bad, step }); show(); $("task").textContent = `Finished: ${good} of ${total} files arrived complete.` + (step < 3 ? " It was too quick to try every step. Please choose another long video to continue." : " Tell Claude it's done."); if (step < 3) { $("pick").hidden = false; document.querySelector("label.b").textContent = "Choose another long video"; $("f").value = ""; } }
 $("f").onchange = async ev => { const files = [...ev.target.files]; if (!files.length) return; total += files.length; done = false; $("pick").hidden = true; $("run").hidden = false;
   for (const f of files) { const id = u.addFile({ name: `${n}-${f.name}`, type: f.type, data: f, meta: { key: `sp6/${run}/${n++}` } }); void id; }
-  log("start", { sizes: files.map(f => f.size), types: files.map(f => f.type) }); show(); step--; setTimeout(nextStep, 3000); u.upload().catch(() => {}); };
+  log("start", { sizes: files.map(f => f.size), types: files.map(f => f.type) }); show(); setTimeout(step < 0 ? nextStep : showStep, 3000); u.upload().catch(() => {}); };
