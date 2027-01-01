@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { chooseSection } from "@/app/projects/actions";
 import { SubmitButton } from "@/components/submit-button";
+import { useSongLink } from "@/components/use-song-link";
 import { clock, nearest, type SongParts } from "@/lib/songs";
 
 const FRAME = 0.8; // The width of the frame, as a share of the strip.
@@ -41,7 +41,6 @@ export function SongPicker({
 }) {
   const { starts, length, suggested } = song;
   const part = Math.min(60, length); // Seconds that fit in the frame.
-  const router = useRouter();
   const strip = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const line = useRef<HTMLDivElement>(null);
@@ -52,16 +51,17 @@ export function SongPicker({
   const slid = useRef(0); // When the user last slid the song.
   const [at, setAt] = useState(() => nearest(starts, song.start));
   const [playing, setPlaying] = useState(false);
-  const [broken, setBroken] = useState(false);
+  const link = useSongLink(audio, song.key, url, () => setPlaying(false));
   const start = starts[at]!;
   const end = Math.min(start + part, length);
 
   const pixels = () => (strip.current!.clientWidth * FRAME) / part;
 
   function glide(index: number, behavior: ScrollBehavior = "smooth") {
+    if (!strip.current) return; // The page is closing.
     gliding.current = true;
     target.current = starts[index]! * pixels();
-    strip.current!.scrollTo({ left: target.current, behavior });
+    strip.current.scrollTo({ left: target.current, behavior });
     settle();
   }
 
@@ -127,9 +127,13 @@ export function SongPicker({
         else frame = requestAnimationFrame(follow);
       };
       follow();
+      // Such as when headphones disconnect, or a call comes in.
+      sound.addEventListener("pause", stopped);
     }, wait);
+    const stopped = () => setPlaying(false);
     return () => {
       over = true;
+      sound.removeEventListener("pause", stopped);
       clearTimeout(from);
       cancelAnimationFrame(frame);
       sound.pause();
@@ -163,18 +167,13 @@ export function SongPicker({
         <p className="break-words text-neutral-600">{song.title}</p>
       </div>
       <audio
-        ref={audio}
-        src={url}
         preload="auto"
         // The page may be hidden, which stops the moving line but not the sound.
         onTimeUpdate={(event) => {
           const { paused, currentTime } = event.currentTarget;
           if (!paused && currentTime >= end) setPlaying(false);
         }}
-        onError={() => {
-          setPlaying(false);
-          setBroken(true);
-        }}
+        {...link.audio}
       />
 
       <div className="flex flex-col gap-2">
@@ -247,15 +246,13 @@ export function SongPicker({
       <button
         className="w-full rounded-lg border-2 border-violet-700 p-3 font-medium text-violet-700"
         onClick={() => {
-          if (broken) {
-            setBroken(false);
-            router.refresh();
-          } else setPlaying(!playing);
+          if (link.broken) link.retry();
+          else setPlaying(!playing);
         }}
       >
         {playing ? "Pause" : "Play this part"}
       </button>
-      {broken && (
+      {link.broken && (
         <p role="alert">The song didn&apos;t load. Please try again.</p>
       )}
 

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { projectProblem } from "@/lib/projects";
-import { hasArrived, signWhole } from "@/lib/storage/sign";
+import { hasArrived, signRead, signWhole } from "@/lib/storage/sign";
 import { createClient } from "@/lib/supabase/server";
 
 export async function createProject(form: FormData) {
@@ -96,4 +96,16 @@ export async function chooseSection(
   if (error && error.message !== "not_found")
     throw new Error("Could not save the part", { cause: error });
   redirect(`/projects/${project}`);
+}
+
+/** A new link to play the user's song, or null if it was replaced. */
+export async function songLink(key: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("audio_sources")
+    .select("preview_key")
+    .eq("audio_key", key)
+    .maybeSingle();
+  if (error) throw new Error("Could not look up the song", { cause: error });
+  return data?.preview_key ? signRead(data.preview_key) : null;
 }
