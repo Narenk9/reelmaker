@@ -8,6 +8,9 @@ from reelmaker_worker.media.tools import run
 from reelmaker_worker.music.analyse import FORMATS
 from reelmaker_worker.music.beats import SAMPLE_RATE
 
+# A damaged song has gaps in its times. The analysis ignores them, so its copies must too.
+IN_A_ROW = "asetpts=N/SR/TB"
+
 
 def waveform(audio: np.ndarray) -> list[int]:
     """How loud each half second is, from 0 to 100 for the loudest."""
@@ -21,7 +24,7 @@ def make_preview(song: Path, out: Path) -> None:
     """A copy that every browser can play, and can jump around in accurately."""
     run(
         *("ffmpeg", "-protocol_whitelist", "file,pipe", "-format_whitelist", FORMATS, "-i", song),
-        *("-map", "0:a:0", "-map_metadata", "-1", "-ac", "2", "-ar", "44100"),
+        *("-map", "0:a:0", "-map_metadata", "-1", "-af", IN_A_ROW, "-ac", "2", "-ar", "44100"),
         *("-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-f", "mp4", out),
         bad="not_audio",
     )  # fmt: skip

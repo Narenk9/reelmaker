@@ -23,6 +23,8 @@ export type Song = {
   start: number | null;
   end: number | null;
   preview: string | null;
+  /** The cuts the user tapped. Null means automatic. */
+  cuts: number[] | null;
 };
 
 /** What to tell the user about their song. */
@@ -54,3 +56,8 @@ export function nearest(starts: number[], time: number): number {
   if (after === 0) return 0;
   return time - starts[after - 1]! <= starts[after]! - time ? after - 1 : after;
 }
+
+export const cutsState = (cuts: number[] | null) =>
+  cuts
+    ? `Your reel will use your own cuts (${cuts.length}).`
+    : "The cuts follow the song automatically.";

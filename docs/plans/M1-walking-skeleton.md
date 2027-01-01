@@ -87,10 +87,12 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [ ] Try it on a real phone (slice 11)
 
 ### 7c. Tap your own cuts
-**Files:** `apps/web/src/components/cut-tapper.tsx`, a migration for the cuts, `engine/simple_cut.py`
-**Produces:** optional tapped cuts that the cutter keeps
-- [ ] Tap cuts while the song plays: a large tap area on phones, the space bar on computers. Undo, clear and play back with the cuts shown
-- [ ] Taps are corrected for reaction and speaker delay, which Bluetooth makes longer, and keep the limits of 1/3s and 2s
+**Files:** `supabase/migrations/20270101700000_user_cuts.sql`, `apps/web/src/components/cut-tapper.tsx`, `lib/cuts.ts`, `engine/simple_cut.py`
+**Produces:** `choose_cuts(project, key, start_s, cuts)`, and `simple_cut(…, user_cuts)`. Slice 8 passes `audio_sources.user_cuts` to it
+- [x] Tap cuts while the song plays: a large tap area on phones, the space bar on computers. Redo 5 seconds, start over, and watch the cuts
+- [x] Taps are corrected for the delay they share (reaction, and wireless headphones), and moved onto the hit they were for
+- [x] The cutter keeps them, and fills gaps of more than 2s. They are at least 1/3s apart
+- [x] Another user can't see or change them. Another song or part starts without cuts
 - [ ] Try it on a real phone (slice 11)
 
 ### 8. Render and export

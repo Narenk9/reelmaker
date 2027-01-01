@@ -120,7 +120,8 @@ erDiagram
     text error
     numeric window_start_s
     numeric window_end_s
-    text preview_key }
+    text preview_key
+    jsonb user_cuts "null: automatic" }
   MUSIC_ANALYSES { text sha256 PK
     numeric bpm
     jsonb beats
@@ -224,7 +225,7 @@ Additional tables: `song_uploads(audio_key PK, project_id, title, filename, byte
 - Project-scoped tables (`projects`, `media_items`, `media_analyses`, `embeddings`, `faces`, `people`, `audio_sources`, `director_notes`, `story_plans`, `edit_versions`, `renders`, `chat_messages`, `project_events`, `feedback`): **read** only if `projects.owner_id = auth.uid()` (via a join or a security-definer helper `is_project_owner(project_id)`).
 - `library_tracks`: readable by any authenticated, allow-listed user. Writes by owner only.
 - `jobs`, `cost_ledger`, `audit_log`, `segment_cache`, `app_settings`: no client access (service role only). The owner reads them through admin views.
-- `music_analyses`: service role only. The owner of a project with that song sees its length, waveform and possible starts through `song_section()`. Shared across projects by checksum: it contains no personal data, only timing derived from the audio.
+- `music_analyses`: service role only. The owner of a project with that song sees its length, waveform and possible starts through `song_section()`, and the hits in the chosen part through `song_hits()`. Shared across projects by checksum: it contains no personal data, only timing derived from the audio.
 - `share_links`: created by the project owner. Resolved server-side by token hash (no RLS exposure).
 
 ## Invariants

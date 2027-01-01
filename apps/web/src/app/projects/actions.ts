@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { projectProblem } from "@/lib/projects";
 import { hasArrived, signRead, signWhole } from "@/lib/storage/sign";
@@ -108,4 +109,30 @@ export async function songLink(key: string): Promise<string | null> {
     .maybeSingle();
   if (error) throw new Error("Could not look up the song", { cause: error });
   return data?.preview_key ? signRead(data.preview_key) : null;
+}
+
+/**
+ * Saves the cuts the user tapped, or null for automatic cuts. They are refused if the song
+ * or its part has changed. It doesn't throw, so that the user's cuts aren't lost.
+ */
+export async function chooseCuts(
+  project: string,
+  key: string,
+  start: number,
+  cuts: number[] | null,
+): Promise<"saved" | "changed" | "failed"> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("choose_cuts", {
+    project,
+    key,
+    start_s: start,
+    cuts,
+  });
+  if (error?.message === "not_found") return "changed";
+  if (error) {
+    console.error("Could not save the cuts", error);
+    return "failed";
+  }
+  revalidatePath(`/projects/${project}`);
+  return "saved";
 }

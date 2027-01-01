@@ -12,7 +12,16 @@ export default async function SongPart({
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("song_section", { project: id });
+  const [{ data, error }, saved] = await Promise.all([
+    supabase.rpc("song_section", { project: id }),
+    supabase
+      .from("audio_sources")
+      .select("user_cuts")
+      .eq("project_id", id)
+      .maybeSingle(),
+  ]);
+  if (saved.error)
+    throw new Error("Could not load the cuts", { cause: saved.error });
   if (error) throw new Error("Could not load the song", { cause: error });
   if (!data) redirect(`/projects/${id}`);
   const { preview, ...song } = data as SongParts & { preview: string };
@@ -26,6 +35,7 @@ export default async function SongPart({
         projectId={id}
         song={song}
         url={await signRead(preview)}
+        hasCuts={!!saved.data?.user_cuts}
       />
     </>
   );

@@ -78,13 +78,16 @@ select results_eq('select status, error from audio_sources', $$values ('failed',
   'a song whose job gives up is failed');
 update audio_sources set status = 'analyzed', error = null, sha256 = 'x', window_start_s = 1, window_end_s = 61,
   preview_key = 'p.m4a';
-insert into music_analyses (sha256, length_s, starts, waveform, candidate_windows)
-  values ('x', 100.5, '[1, 3.25, 40.5]', '[10, 100]', '[{"start_s": 3.25, "end_s": 63.25}]');
+insert into music_analyses (sha256, energy, length_s, starts, waveform, candidate_windows)
+  values ('x', '[{"time_s": 2, "strength": 1}, {"time_s": 4, "strength": 1.5}, {"time_s": 5, "strength": -0.2},
+    {"time_s": 62, "strength": 0, "kind": "downbeat"}]', 100.5, '[1, 3.25, 40.5]', '[10, 100]', '[{"start_s": 3.25, "end_s": 63.25}]');
 
 create function pg_temp.choose(start_s numeric, key text default current_setting('song.key')) returns void
 language sql as $$ select choose_section('10000000-0000-0000-0000-000000000001', key, start_s) $$;
 select is(has_function_privilege('anon', 'song_section(uuid)', 'execute'), false, 'signed-out visitors see no song parts');
 select is(has_function_privilege('anon', 'choose_section(uuid, text, numeric)', 'execute'), false, 'or choose one');
+select is(has_function_privilege('anon', 'song_hits(uuid)', 'execute'), false, 'or see hits');
+select is(has_function_privilege('anon', 'choose_cuts(uuid, text, numeric, jsonb)', 'execute'), false, 'or save cuts');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
@@ -100,7 +103,33 @@ select throws_ok('select pg_temp.choose(null)', 'P0001', 'not_found', 'and somew
 select throws_ok($$select pg_temp.choose(3.25, 'projects/old')$$, 'P0001', 'not_found', 'and be for the current song');
 select lives_ok('select pg_temp.choose(3.25)', 'the owner chooses a part');
 select results_eq('select window_start_s, window_end_s from audio_sources', 'values (3.25, 63.25)', 'of 60 seconds');
+
+-- Tapped cuts
+create function pg_temp.cuts(cuts jsonb, start_s numeric default 3.25, key text default current_setting('song.key'))
+returns void language sql as $$
+  select choose_cuts('10000000-0000-0000-0000-000000000001', key, start_s, cuts) $$;
+select is(song_hits('10000000-0000-0000-0000-000000000001') - 'key',
+  '{"title": "Song", "preview": "p.m4a", "start": 3.25, "end": 62, "cuts": null, "hits": [[4, 1.5], [5, -0.2], [62, 0]]}'::jsonb,
+  'the owner sees the hits in the chosen part');
+select throws_ok(format('select pg_temp.cuts(%L)', bad), 'P0001', 'bad_cuts', 'refused cuts: ' || left(bad, 20))
+  from unnest(array['[]', '{}', '5', '["5"]', '[null]', '[5, 5.2]', '[6, 5]',
+    (select jsonb_agg(4 + n * 0.34)::text from generate_series(1, 181) n)]) bad;
+select throws_ok('select pg_temp.cuts(''[3, 5]'')', 'P0001', 'not_found', 'cuts before the part are refused');
+select throws_ok('select pg_temp.cuts(''[5, 64]'')', 'P0001', 'not_found', 'and after it');
+select throws_ok('select pg_temp.cuts(''[5]'', 1)', 'P0001', 'not_found', 'and for another part');
+select throws_ok('select pg_temp.cuts(''[5]'', 3.25, ''projects/old'')', 'P0001', 'not_found', 'or another song');
+select lives_ok('select pg_temp.cuts(''[4, 5.5]'')', 'the owner saves cuts');
+select pg_temp.choose(3.25);
+select is((select user_cuts from audio_sources), '[4, 5.5]'::jsonb, 'choosing the same part keeps them');
+select lives_ok('select pg_temp.cuts(null)', 'the owner goes back to automatic cuts');
+select is((select user_cuts from audio_sources), null, 'which removes them');
+select pg_temp.cuts('[4, 5.5]');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+select is(song_hits('10000000-0000-0000-0000-000000000001'), null, 'another user cannot see the hits');
+select throws_ok('select pg_temp.cuts(''[5]'')', 'P0001', 'not_found', 'or change the cuts');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select pg_temp.choose(40.5);
+select is((select user_cuts from audio_sources), null, 'another part starts without cuts');
 select is((select window_end_s from audio_sources), 100.5, 'which ends with the song at the latest');
 reset role;
 
