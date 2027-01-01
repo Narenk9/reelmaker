@@ -45,6 +45,8 @@ erDiagram
     uuid owner_id FK
     text title
     text status "draft|ingesting|analyzing|notes_ready|cut_ready|exporting|done|failed|deleted"
+    text error "why the last reel failed"
+    text wanted_reel "only its job may change the status"
     text music_mode "library|upload|platform_sync"
     jsonb brief
     uuid current_version_id FK
@@ -229,6 +231,7 @@ Additional tables: `song_uploads(audio_key PK, project_id, title, filename, byte
 - `share_links`: created by the project owner. Resolved server-side by token hash (no RLS exposure).
 
 ## Invariants
+- `renders` has one row per version, kind and variant.
 - `edit_versions` rows are immutable (a trigger rejects updates) and written only by workers. `story_plan_id` is null for M1's cut, which has no story plan. Undo sets `projects.current_version_id` to an earlier version.
 - Every EDL references only media items of the same project (checked by the solver).
 - `faces`, `people` and cached media analyses never cross projects.
