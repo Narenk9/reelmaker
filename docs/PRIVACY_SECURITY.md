@@ -34,6 +34,6 @@ Retention runs as a scheduled job (`retention_sweep`) with an audit entry per de
 
 ## 4. User-facing
 - **Privacy page** in plain language: what's stored, for how long, which services process it (Supabase, Cloudflare R2, Google Gemini, Vercel, worker host), how to delete.
-- **Consent checkbox** for photos of other people (first project).
+- **Consent** on the first project: permission from the people in the files, and being 18 or older. Stored with its date and logged.
 - **Delete project** (one tap) and **delete account**.
 - Fits DPDP (India) / GDPR basics: purpose limitation, minimisation, deletion rights. Legal review is needed only if it goes public.

@@ -40,8 +40,8 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 ### 2. Projects and consent
 **Files:** `supabase/migrations/*_projects.sql`, `supabase/tests/projects.test.sql`, `apps/web/src/app/projects/`
 **Produces:** `create_project(title text, consent boolean) returns uuid`
-- [ ] pgTAP: rejected without consent; rejected for a non-allow-listed user; rejected past `quota_reels_month`; another user can't see it
-- [ ] Implement the function, the projects list and "New reel"
+- [x] pgTAP: rejected without consent; rejected for a non-allow-listed user; rejected past `quota_reels_month`; another user can't see it
+- [x] Implement the function, the projects list and "New reel". The privacy page ships here, because the consent screen links to it
 
 ### 3. Device upload
 **Files:** `apps/web/src/lib/storage/sign.ts`, `apps/web/src/app/api/uploads/`, `apps/web/src/components/uploader.tsx`
@@ -92,7 +92,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`
 - [ ] Tests: nothing is deleted at 6 days 23 hours; at 7 days originals, proxies, thumbnails and uploaded audio are gone from storage **and** the database while exports remain; exports go at 90 days; deleting an account leaves only the audit tombstone and unattributed spend; every deletion is audited
-- [ ] Implement the sweep, delete project, delete account and the privacy page
+- [ ] Implement the sweep, delete project and delete account. Check that the privacy page (slice 2) matches what the app does, and add the backup period
 
 ### 11. Staging and observability
 **Files:** `.github/workflows/deploy-staging.yml`, `reelmaker_worker/logging.py`, Sentry setup in both apps

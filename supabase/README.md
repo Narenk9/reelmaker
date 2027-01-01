@@ -3,7 +3,7 @@
 Migrations, row-level security tests and the local configuration. `make check-db` runs the tests.
 
 ## Try sign-in locally
-1. `supabase start`, then put its `API_URL` and `PUBLISHABLE_KEY` in `apps/web/.env.local` (names in `.env.example`).
+1. `supabase start`, then put its `API_URL` and `PUBLISHABLE_KEY` in `apps/web/.env.local` (names in `.env.example`), with any `CONTACT_EMAIL`.
 2. Invite an address in Studio's SQL editor (http://127.0.0.1:54323): `insert into allowlist (email) values ('you@example.test');`
 3. Run `pnpm --filter web dev` and open http://127.0.0.1:3000. Emails arrive at http://127.0.0.1:54324, not in a real inbox.
 

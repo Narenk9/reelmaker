@@ -39,7 +39,7 @@ test("a made-up session cookie doesn't count as signed in", async () => {
   );
 });
 
-test.each(["/sign-in", "/auth/confirm", "/auth/callback"])(
+test.each(["/sign-in", "/privacy", "/auth/confirm", "/auth/callback"])(
   "%s is public",
   async (path) => {
     expect((await visit(path)).headers.get("location")).toBeNull();
