@@ -43,10 +43,14 @@ schemas:
 check-schemas: schemas
 	git diff --exit-code -- packages/schemas
 
-# Needs Docker.
+# Needs Docker. The queue tests run in the worker image, next to the database.
 check-db:
 	supabase db start
 	supabase test db
+	docker build --target check --tag reelmaker-worker-check services/worker
+	docker run --rm --network supabase_network_reelmaker \
+	  --env TEST_DATABASE_URL=postgresql://postgres:postgres@supabase_db_reelmaker:5432/postgres \
+	  reelmaker-worker-check uv run --no-sync pytest tests/integration
 
 graph:
 	uv tool run --python 3.12 --from "graphifyy[mcp,sql]==0.9.139" python -m graphify update .
