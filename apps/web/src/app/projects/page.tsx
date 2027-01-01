@@ -41,7 +41,12 @@ export default async function Projects() {
             key={id}
             className="flex items-center justify-between gap-3 rounded-lg border p-3"
           >
-            <span className="min-w-0 break-words">{title}</span>
+            <Link
+              className="min-w-0 break-words underline"
+              href={`/projects/${id}`}
+            >
+              {title}
+            </Link>
             <span className="shrink-0 rounded-full bg-neutral-200 px-3 py-1 text-sm text-black">
               {statusLabel(status)}
             </span>

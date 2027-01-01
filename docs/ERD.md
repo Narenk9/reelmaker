@@ -72,7 +72,7 @@ erDiagram
     text original_key
     text proxy_key
     text thumb_key
-    text status "pending|ingested|analyzed|failed|skipped"
+    text status "pending|uploaded|ingested|analyzed|failed|skipped"
     text error }
   MEDIA_ANALYSES { uuid project_id PK,FK
     text sha256 PK "with project_id, matches media_items"
