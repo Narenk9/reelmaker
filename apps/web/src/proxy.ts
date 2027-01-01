@@ -29,6 +29,10 @@ export async function proxy(request: NextRequest) {
   if (data?.claims || PUBLIC.includes(request.nextUrl.pathname))
     return response;
 
+  // Code can't follow a redirect to a sign-in page, so it gets a plain answer.
+  if (request.nextUrl.pathname.startsWith("/api/"))
+    return new NextResponse(null, { status: 401 });
+
   const redirect = NextResponse.redirect(new URL("/sign-in", request.url));
   for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
   redirect.headers.set("cache-control", "private, no-store");

@@ -46,9 +46,9 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 ### 3. Device upload
 **Files:** `apps/web/src/lib/storage/sign.ts`, `apps/web/src/app/api/uploads/`, `apps/web/src/components/uploader.tsx`
 **Consumes:** `create_project`. **Produces:** `media_items` rows with `original_key = projects/<project_id>/originals/<media_id>`
-- [ ] Vitest: signing fails for another user's project, the 201st file, and a total over 4 GB; URLs expire in ≤ 15 min; keys can't escape the project prefix
-- [ ] Implement multipart sign, complete and abort, then the Uppy screen with progress per file
-- [ ] Restart failed files when the page is shown again or the connection returns, and show the "keep this page open" note ([SP6](../spikes/SP6.md))
+- [x] pgTAP: another user's project, the 201st file and a total over 4 GB are refused. Vitest: URLs expire in ≤ 15 min; keys can't escape the project prefix
+- [x] Implement multipart signing and the finish check, then the Uppy screen with progress per file
+- [x] Restart failed files when the page is shown again or the connection returns, and show the "keep this page open" note ([SP6](../spikes/SP6.md))
 
 ### 4. Job queue
 **Files:** `reelmaker_worker/jobs/queue.py`, `jobs/sweeper.py`, `tests/integration/test_queue.py`, `supabase/migrations/*_enqueue.sql`
