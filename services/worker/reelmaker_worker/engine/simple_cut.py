@@ -22,6 +22,7 @@ PART_GAP = FPS // 2  # Left out around each part, so that the picture really cha
 SLOWEST_BEATS, SPEED_UP = 2, 1.2  # From every 2 beats to every 2 / 2^1.2 = 0.9 beats.
 KIND_COST = {"downbeat": 0, "beat": 5, "between": 12}
 STRENGTH_GAIN, PACE_COST = 6, 40
+OFF_BEAT = {"kind": "between", "strength": 0.0}
 
 MUCH_LONGER = 1.5  # A reel at another pace has to be this much longer to be preferred.
 
@@ -31,9 +32,16 @@ class TooLittleMedia(Exception):
 
 
 def simple_cut(
-    moments: Sequence[Moment], music: MusicAnalysis, window: Window, audio_key: str
+    moments: Sequence[Moment],
+    music: MusicAnalysis,
+    window: Window,
+    audio_key: str,
+    user_cuts: Sequence[float] = (),
 ) -> EDL:
-    """If there is too much media, it uses an even spread. If there is too little, the reel is
+    """Keeps the cuts that the user tapped (seconds in the song), and adds its own only where
+    those are too far apart.
+
+    If there is too much media, it uses an even spread. If there is too little, the reel is
     shorter but still ends on a downbeat (ADR-0029).
     """
     usable = [m for m in moments if _frames(m) >= MIN_SLOT]
@@ -44,7 +52,7 @@ def simple_cut(
     # clips, or longer ones, for very few moments.
     typical = min(MAX_SLOT, int(median(map(_frames, usable))))
     for slower, longest in ((1, MAX_SLOT), (1, typical), (2, MAX_SLOT)):
-        endings = _cut_times(music, window, slower, longest)
+        endings = _cut_times(music, window, user_cuts, slower, longest)
         for cuts in endings:
             shots = _share_out(usable, [b - a for a, b in pairwise(cuts)])
             if shots is not None:
@@ -54,13 +62,19 @@ def simple_cut(
                 break
         if best and endings and best[1] is endings[0]:
             break
+    if best is None and user_cuts:  # Too few moments for even the first of those cuts.
+        return simple_cut(moments, music, window, audio_key)
     if best is None:
         raise TooLittleMedia
     return _edl(usable, best[2], best[1], window, audio_key)
 
 
 def _cut_times(
-    music: MusicAnalysis, window: Window, slower: float, longest: int
+    music: MusicAnalysis,
+    window: Window,
+    user_cuts: Sequence[float],
+    slower: float,
+    longest: int,
 ) -> list[list[int]]:
     """The best cuts, in frames, for each downbeat the reel could end on. Longest reel first."""
     length = round(min(window.end_s - window.start_s, MAX_REEL_S) * FPS)
@@ -77,9 +91,33 @@ def _cut_times(
         if max(frames[-1], MIN_SLOT // 2) < frame <= length:
             hits.append(hit)
             frames.append(frame)
+    if not user_cuts:
+        return _best_paths(music, window, hits, frames, ends, set(), slower, longest)
+
+    wanted = sorted(round((t - window.start_s) * FPS) for t in user_cuts)
+    found: list[list[int]] = []
+    for last in range(len(hits), 0, -1):
+        if hits[last - 1].kind in ends:
+            room = _make_room(hits[:last], frames[: last + 1], wanted, longest)
+            paths = _best_paths(music, window, *room[:2], ends, room[2], slower, longest)
+            if paths and paths[0][-1] == frames[last]:
+                found.append(paths[0])
+    return found
+
+
+def _best_paths(
+    music: MusicAnalysis,
+    window: Window,
+    hits: list[Hit],
+    frames: list[int],
+    ends: set[str],
+    fixed: set[int],
+    slower: float,
+    longest: int,
+) -> list[list[int]]:
+    """For each hit the reel could end on, the best way there that doesn't skip a fixed cut."""
     if len(hits) < 2:
         return []
-
     pace = [min(longest, slower * p) for p in _pace(music, window, hits, frames)]
     cost, came_from = [0.0], [0]
     for end, hit in enumerate(hits, 1):
@@ -91,6 +129,8 @@ def _cut_times(
             if span >= MIN_SLOT:
                 off_pace = abs(log2(span / pace[start])) * span / (FPS * pace[start]) ** 0.5
                 best = min(best, (cost[start] + PACE_COST * off_pace, start))
+            if frames[start] in fixed:
+                break
         here = KIND_COST[hit.kind] - STRENGTH_GAIN * min(2, hit.strength)
         cost.append(best[0] + here)
         came_from.append(best[1])
@@ -103,6 +143,34 @@ def _cut_times(
                 path.append(came_from[path[-1]])
             found.append([frames[n] for n in reversed(path)])
     return found
+
+
+def _make_room(
+    hits: list[Hit], frames: list[int], wanted: list[int], longest: int
+) -> tuple[list[Hit], list[int], set[int]]:
+    """Puts the user's cuts among the hits, and removes the hits they make unnecessary.
+
+    The last hit, where the reel ends, stays. The set has the user's cuts that fit.
+    `frames` has one more item than `hits`: the start.
+    """
+    last = frames[-1]
+    fixed = [0]
+    for frame in wanted:
+        if fixed[-1] + MIN_SLOT <= frame <= last - MIN_SLOT:
+            fixed.append(frame)
+    if len(fixed) == 1:
+        return hits, frames, set()
+
+    points = dict(zip(frames[1:], hits, strict=True))
+    kept = {last: hits[-1]}
+    for a, b in pairwise([*fixed, last]):
+        if b - a > longest:
+            kept |= {f: points[f] for f in points if a + MIN_SLOT <= f <= b - MIN_SLOT}
+        if b != last:
+            near = points[min(points, key=lambda f: abs(f - b))]
+            kept[b] = points.get(b) or near.model_copy(update=OFF_BEAT)
+    order = sorted(kept)
+    return [kept[f] for f in order], [0, *order], set(fixed[1:])
 
 
 def _pace(music: MusicAnalysis, window: Window, hits: list[Hit], frames: list[int]) -> list[float]:

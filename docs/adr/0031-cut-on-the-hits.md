@@ -15,7 +15,7 @@ The owner then tapped 70 cuts in one minute of the slowest-feeling song. They ca
 - In songs with uneven bars the reel may end on any beat (ADR-0026), but inside it detected downbeats still count for a little. Without them, the tapped song matched less well.
 - A slot lasts **1/3s to 2s**, so there are at most **180 cuts a minute**. Faster changes than 3 a second can harm people with photosensitive epilepsy.
 - A long clip may fill several slots, each with a **different part** of it, at least half a second apart. No part is shown twice ([ADR-0029](0029-shorter-reel.md) still holds).
-- The user can also **tap their own cuts**, which the cutter then keeps. This and the section picker ([ADR-0024](0024-choose-song-section-first.md)) move from M2 to M1.
+- The user can also **tap their own cuts**, which the cutter then keeps, adding its own only in gaps of more than 2s. Taps are corrected for the delay they share and moved onto hits. This and the section picker ([ADR-0024](0024-choose-song-section-first.md)) move from M2 to M1.
 ## Consequences
 - On the tapped song, a prototype matched 59% of cuts within 0.1s, against 16% for a cut every two beats. It was tuned on that song, so the number is optimistic. The owner approved the results on all three songs by eye.
 - The app doesn't recognise vocals. It only hears onsets.

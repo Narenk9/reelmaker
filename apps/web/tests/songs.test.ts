@@ -9,6 +9,7 @@ const song = (change: Partial<Song>): Song => ({
   start: 87.2,
   end: 147.2,
   preview: null,
+  cuts: null,
   ...change,
 });
 

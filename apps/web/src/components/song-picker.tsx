@@ -34,10 +34,12 @@ export function SongPicker({
   projectId,
   song,
   url,
+  hasCuts,
 }: {
   projectId: string;
   song: SongParts;
   url: string;
+  hasCuts: boolean;
 }) {
   const { starts, length, suggested } = song;
   const part = Math.min(60, length); // Seconds that fit in the frame.
@@ -277,6 +279,12 @@ export function SongPicker({
 
       <form action={chooseSection.bind(null, projectId, song.key)}>
         <input type="hidden" name="start" value={start} />
+        {hasCuts && start !== song.start && (
+          <p className="pb-3">
+            This removes the cuts you tapped, because they belong to the other
+            part.
+          </p>
+        )}
         <SubmitButton>Use this part</SubmitButton>
       </form>
     </section>
