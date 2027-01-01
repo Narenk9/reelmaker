@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { type Song, songProblem, songState } from "../src/lib/songs";
-import { signWhole } from "../src/lib/storage/sign";
+import { nearest, type Song, songProblem, songState } from "../src/lib/songs";
+import { signRead, signWhole } from "../src/lib/storage/sign";
 
 const song = (change: Partial<Song>): Song => ({
   title: "Song",
@@ -8,6 +8,7 @@ const song = (change: Partial<Song>): Song => ({
   error: null,
   start: 87.2,
   end: 147.2,
+  preview: null,
   ...change,
 });
 
@@ -34,6 +35,13 @@ test("every refusal is explained", () => {
   }
 });
 
+test("a part starts on the closest allowed beat", () => {
+  const starts = [1, 3, 5.5];
+  expect([0, 1.9, 2.1, 4.25, 4.3, 99].map((t) => nearest(starts, t))).toEqual([
+    0, 0, 1, 1, 2, 2,
+  ]);
+});
+
 test("a song's link stores only that file, at that size, for 15 minutes", async () => {
   for (const name of [
     "R2_ACCOUNT_ID",
@@ -49,4 +57,9 @@ test("a song's link stores only that file, at that size, for 15 minutes", async 
     "content-length",
   );
   expect(Number(url.searchParams.get("X-Amz-Expires"))).toBe(900);
+
+  const play = new URL(await signRead(key));
+  expect(play.pathname).toBe(url.pathname);
+  expect(play.searchParams.get("x-id")).toBe("GetObject");
+  expect(Number(play.searchParams.get("X-Amz-Expires"))).toBe(900);
 });

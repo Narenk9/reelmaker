@@ -13,7 +13,7 @@ const PROBLEMS: Record<string, string> = {
 export const songProblem = (code: string) =>
   PROBLEMS[code] ?? "Something went wrong. Please try again.";
 
-const clock = (seconds: number) =>
+export const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 export type Song = {
@@ -22,6 +22,7 @@ export type Song = {
   error: string | null;
   start: number | null;
   end: number | null;
+  preview: string | null;
 };
 
 /** What to tell the user about their song. */
@@ -30,4 +31,26 @@ export function songState({ status, error, start, end }: Song): string {
   if (status === "analyzed" && start !== null && end !== null)
     return `Ready. Your reel will use ${clock(start)} to ${clock(end)}.`;
   return songProblem(error ?? "");
+}
+
+/** What the user can choose from. All times are in seconds. */
+export type SongParts = {
+  key: string;
+  title: string;
+  start: number;
+  length: number;
+  /** Where the part may start, in order. */
+  starts: number[];
+  /** The loudness of each half second, from 0 to 100. */
+  waveform: number[];
+  /** Best first. */
+  suggested: number[];
+};
+
+/** The index of the allowed start closest to a time. */
+export function nearest(starts: number[], time: number): number {
+  const after = starts.findIndex((start) => start >= time);
+  if (after === -1) return starts.length - 1;
+  if (after === 0) return 0;
+  return time - starts[after - 1]! <= starts[after]! - time ? after - 1 : after;
 }

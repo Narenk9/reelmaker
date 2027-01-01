@@ -76,7 +76,33 @@ select results_eq('select type, payload, status from jobs',
 update jobs set status = 'dead';
 select results_eq('select status, error from audio_sources', $$values ('failed', 'gave_up')$$,
   'a song whose job gives up is failed');
-update audio_sources set status = 'analyzed', error = null, sha256 = 'x', window_start_s = 1, window_end_s = 61;
+update audio_sources set status = 'analyzed', error = null, sha256 = 'x', window_start_s = 1, window_end_s = 61,
+  preview_key = 'p.m4a';
+insert into music_analyses (sha256, length_s, starts, waveform, candidate_windows)
+  values ('x', 100.5, '[1, 3.25, 40.5]', '[10, 100]', '[{"start_s": 3.25, "end_s": 63.25}]');
+
+create function pg_temp.choose(start_s numeric, key text default current_setting('song.key')) returns void
+language sql as $$ select choose_section('10000000-0000-0000-0000-000000000001', key, start_s) $$;
+select is(has_function_privilege('anon', 'song_section(uuid)', 'execute'), false, 'signed-out visitors see no song parts');
+select is(has_function_privilege('anon', 'choose_section(uuid, text, numeric)', 'execute'), false, 'or choose one');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+select is(song_section('10000000-0000-0000-0000-000000000001'), null, 'another user cannot see the song parts');
+select throws_ok('select pg_temp.choose(3.25)', 'P0001', 'not_found', 'or choose one');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select is(song_section('10000000-0000-0000-0000-000000000001') - 'key',
+  '{"title": "Song", "start": 1, "preview": "p.m4a", "length": 100.5, "starts": [1, 3.25, 40.5],
+    "waveform": [10, 100], "suggested": [3.25]}'::jsonb, 'the owner sees the choices');
+select throws_ok('select pg_temp.choose(3)', 'P0001', 'not_found', 'the part must start on an offered beat');
+select throws_ok('select pg_temp.choose(null)', 'P0001', 'not_found', 'and somewhere');
+select throws_ok($$select pg_temp.choose(3.25, 'projects/old')$$, 'P0001', 'not_found', 'and be for the current song');
+select lives_ok('select pg_temp.choose(3.25)', 'the owner chooses a part');
+select results_eq('select window_start_s, window_end_s from audio_sources', 'values (3.25, 63.25)', 'of 60 seconds');
+select pg_temp.choose(40.5);
+select is((select window_end_s from audio_sources), 100.5, 'which ends with the song at the latest');
+reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
@@ -85,6 +111,7 @@ select is((select status from audio_sources), 'analyzed', 'and the current song 
 select lives_ok($$select pg_temp.finish('c.mp3')$$, 'then it takes over');
 select results_eq('select status, error, sha256, window_start_s from audio_sources',
   $$values ('uploaded', null::text, null::text, null::numeric)$$, 'and starts afresh');
+select is((select preview_key from audio_sources), null, 'without the old preview');
 
 select * from finish();
 rollback;

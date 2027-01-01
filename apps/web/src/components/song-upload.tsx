@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { finishSong, startSong } from "@/app/projects/actions";
@@ -89,12 +90,19 @@ export function SongUpload({
         </p>
       )}
       {usable && !replacing ? (
-        <button
-          className="self-start underline"
-          onClick={() => setReplacing(true)}
-        >
-          Choose another song
-        </button>
+        <div className="flex flex-col items-start gap-3">
+          {song.preview && (
+            <Link
+              href={`/projects/${projectId}/song`}
+              className="w-full rounded-lg border p-3 text-center font-medium"
+            >
+              Choose another part
+            </Link>
+          )}
+          <button className="underline" onClick={() => setReplacing(true)}>
+            Choose another song
+          </button>
+        </div>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1">

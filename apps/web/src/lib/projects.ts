@@ -26,3 +26,5 @@ export const projectProblem = (code: unknown) =>
   typeof code === "string" && Object.hasOwn(PROBLEMS, code)
     ? PROBLEMS[code]
     : undefined;
+
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

@@ -79,3 +79,21 @@ export async function finishSong(
     throw new Error("Could not finish the song", { cause: finish.error });
   return true;
 }
+
+/** Saves which part of the song the reel uses, and returns to the project. */
+export async function chooseSection(
+  project: string,
+  key: string,
+  form: FormData,
+) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("choose_section", {
+    project,
+    key,
+    start_s: Number(form.get("start")),
+  });
+  // Not found: the song was replaced in the meantime. The project page shows the new one.
+  if (error && error.message !== "not_found")
+    throw new Error("Could not save the part", { cause: error });
+  redirect(`/projects/${project}`);
+}
