@@ -1,17 +1,17 @@
 # Graph Report - reel_maker  (2027-01-01)
 
 ## Corpus Check
-- 175 files · ~49,868 words
+- 183 files · ~54,837 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 12, .example 1, .csv 1)
 
 ## Summary
-- 1208 nodes · 2194 edges · 93 communities (67 shown, 26 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 72 edges (avg confidence: 0.92)
+- 1299 nodes · 2457 edges · 111 communities (77 shown, 34 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 98 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4a638302`
+- Built from commit: `ef774b11`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,7 +20,7 @@
 - 20261231000000_initial_schema.sql
 - with
 - sign.ts
-- handlers/music.py
+- test_simple_cut.py
 - ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)
 - ADR-0006: Google sign-in with magic-link fallback; invite allow-list
 - worker-api
@@ -36,11 +36,11 @@
 - updates
 - package.json
 - pull_request_template.md
-- dependencies
+- simple_cut.py
 - CLAUDE.md: reelmaker
 - docs/README.md
 - EDIT ENGINE: AI director, code editor
-- GIT WORKFLOW: AI implements via PRs, you merge
+- DEV_PROCESS.md
 - ADR-0030: The user's own song with two exports is the default
 - main.py
 - MEDIA PIPELINE
@@ -51,8 +51,8 @@
 - ADR-0001: Standalone project; browser web app
 - EVALUATION.md
 - reelmaker: AI music-driven reel editor (design pack)
-- ADR-0020: Cluster faces and resolve places before the AI call
-- PRIVACY AND SECURITY ([ADR-0014](adr/0014-privacy-retention.md))
+- BadFile
+- prepare.py
 - ADR-0011: Editor = player + story strip + chat
 - SP1 findings: Gemini understanding (2026-12-31)
 - SP4 findings: smart crop and render (2026-12-31)
@@ -61,7 +61,7 @@
 - AGENTS.md: reelmaker (for Codex, Cursor, Gemini CLI and other agents)
 - SP2 findings: music (2026-12-31)
 - ADR-0017: Export and delivery
-- UX.md
+- SP6 findings: uploads from a phone (2027-01-01)
 - rls.test.sql
 - postcss.config.mjs
 - createClient
@@ -69,7 +69,7 @@
 - test_ingest.py
 - Supabase
 - reelmaker-worker
-- 0025-review-suggested-moments.md
+- ADR-0004: Fast first cut + chat refinement + optional director's notes
 - ADR-0005: Media sources: device, then Google Drive, then Google Photos
 - graphify
 - song-upload.tsx
@@ -82,15 +82,32 @@
 - react
 - web/package.json
 - docs/README.md
-- scripts
+- MusicAnalysis
 - health.test.ts
 - privacy/page.tsx
 - pg_temp.file
 - test_music.py
 - ADR-0026: Our own section finder replaces All-In-One
-- test_queue.py
+- runner.py
 - ERD.md
+- dependencies
+- ARCHITECTURE
+- GIT_WORKFLOW.md
+- GIT WORKFLOW: AI implements via PRs, you merge
+- test_purity.py
+- ADR-0007: Three music modes, one pipeline; library default; no manual BPM
+- ADR-0025: A quick review of the AI's suggested moments before the first cut
+- UX: screens and interactions (mobile-first)
+- ADR-0013: Five-part brief and a small v1 visual vocabulary
+- 0015-production-ready-definition.md
+- export_schemas.py
+- domain/music.py
+- scripts
+- test_every_reel_keeps_the_rules
 - eslint-config-next
+- ADR-0031: Cuts follow the song's hits, not only its beats
+- media
+- CONTEXT.md
 
 ## God Nodes (most connected - your core abstractions)
 1. `BadFile` - 28 edges
@@ -99,31 +116,31 @@
 4. `MemoryStorage` - 23 edges
 5. `public.projects` - 23 edges
 6. `drain()` - 21 edges
-7. `JobQueue` - 20 edges
-8. `song()` - 19 edges
-9. `Uploader()` - 19 edges
-10. `next` - 19 edges
+7. `MusicAnalysis` - 20 edges
+8. `JobQueue` - 20 edges
+9. `Window` - 19 edges
+10. `simple_cut()` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `1. Inputs` --references--> `MusicAnalysis`  [INFERRED]
+  docs/EDIT_ENGINE.md → services/worker/reelmaker_worker/domain/music.py
 - `5. Ingest` --references--> `Storage`  [INFERRED]
   docs/plans/M1-walking-skeleton.md → services/worker/reelmaker_worker/storage.py
 - `1. Principles` --references--> `Storage`  [INFERRED]
   docs/ARCHITECTURE.md → services/worker/reelmaker_worker/storage.py
-- `ingest()` --uses--> `BadFile`  [INFERRED]
-  services/worker/reelmaker_worker/jobs/handlers/ingest.py → services/worker/reelmaker_worker/media/tools.py
-- `analyse_song()` --uses--> `BadFile`  [INFERRED]
-  services/worker/reelmaker_worker/jobs/handlers/music.py → services/worker/reelmaker_worker/media/tools.py
-- `drain()` --uses--> `JobQueue`  [INFERRED]
-  services/worker/reelmaker_worker/jobs/runner.py → services/worker/reelmaker_worker/jobs/queue.py
+- `_edl()` --uses--> `Window`  [INFERRED]
+  services/worker/reelmaker_worker/engine/simple_cut.py → services/worker/reelmaker_worker/domain/music.py
+- `simple_cut()` --uses--> `Window`  [INFERRED]
+  services/worker/reelmaker_worker/engine/simple_cut.py → services/worker/reelmaker_worker/domain/music.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (93 total, 26 thin omitted)
+## Communities (111 total, 34 thin omitted)
 
 ### Community 0 - "UX: screens and interactions (mobile-first)"
-Cohesion: 0.05
-Nodes (22): accepted(), both(), either(), term(), problem(), web_packages(), content_problem(), find_problems() (+14 more)
+Cohesion: 0.09
+Nodes (15): accepted(), both(), either(), term(), problem(), web_packages(), content_problem(), find_problems() (+7 more)
 
 ### Community 1 - "20261231000000_initial_schema.sql"
 Cohesion: 0.05
@@ -137,9 +154,9 @@ Nodes (51): concurrency, cancel-in-progress, group, runs-on, steps, timeout-minu
 Cohesion: 0.19
 Nodes (14): POST(), POST(), PART_BYTES, pendingFile(), refuse(), hasArrived(), PendingFile, signUpload() (+6 more)
 
-### Community 4 - "handlers/music.py"
-Cohesion: 0.07
-Nodes (20): 1. Principles, 2. Components and deployment, 3.1 Upload → analysis → director's notes, 3.2 First cut, 3.3 Refinement, 3.4 Export, 3. Key flows, 4. Repository layout (monorepo) (+12 more)
+### Community 4 - "test_simple_cut.py"
+Cohesion: 0.23
+Nodes (20): cut(), photos(), song(), test_a_big_trip_is_covered_from_start_to_end(), test_a_break_in_the_beat_keeps_the_pace(), test_a_few_photos_make_a_shorter_reel(), test_a_trip_of_short_clips_still_fills_the_reel(), test_an_even_song_is_cut_evenly_on_the_beat() (+12 more)
 
 ### Community 5 - "ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)"
 Cohesion: 0.22
@@ -159,11 +176,11 @@ Nodes (19): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModu
 
 ### Community 9 - "test_prepare.py"
 Cohesion: 0.09
-Nodes (31): _even(), _photo(), _photo_time(), prepare(), Prepared, _rate(), _srgb(), _video() (+23 more)
+Nodes (29): _even(), _photo(), _photo_time(), prepare(), _rate(), _srgb(), _video(), _video_time() (+21 more)
 
 ### Community 10 - "Slices"
-Cohesion: 0.11
-Nodes (18): 10. Retention and deletion, 11. Staging and observability, 12. End-to-end test, 1. Invite-only sign-in, 2. Projects and consent, 3. Device upload, 4. Job queue, 6. Your own song (+10 more)
+Cohesion: 0.10
+Nodes (20): 10. Retention and deletion, 11. Staging and observability, 12. End-to-end test, 1. Invite-only sign-in, 2. Projects and consent, 3. Device upload, 4. Job queue, 5. Ingest (+12 more)
 
 ### Community 11 - "BUDGET (₹3,000/month cap; ~₹88/USD; researched 2026-12-30, verify)"
 Cohesion: 0.13
@@ -178,7 +195,7 @@ Cohesion: 0.18
 Nodes (13): ChosenFile, createProject(), FileAnswer, SONG_PROBLEMS, NewProject(), Projects(), SubmitButton(), PROBLEMS (+5 more)
 
 ### Community 14 - "M1-walking-skeleton.md"
-Cohesion: 0.40
+Cohesion: 0.50
 Nodes (4): ADR-0029: A shorter reel when the media can't fill 60 seconds, Consequences, Context, Decision
 
 ### Community 15 - "AI MODELS"
@@ -201,9 +218,9 @@ Nodes (10): devDependencies, prettier@3.10.3, engines, node, name, packageManage
 Cohesion: 0.20
 Nodes (9): AI / engine / prompt changes, Changes, Cost impact, Docs, In plain words, Screenshots / video (UI changes), Security & privacy checklist, Tests (+1 more)
 
-### Community 20 - "dependencies"
-Cohesion: 0.12
-Nodes (17): dependencies, @aws-sdk/client-s3@3.1200.0, @aws-sdk/s3-request-presigner@3.1200.0, next@16.5.3, react-dom@19.3.1, @reelmaker/schemas@workspace:*, @supabase/ssr@0.12.7, @supabase/supabase-js@2.121.0 (+9 more)
+### Community 20 - "simple_cut.py"
+Cohesion: 0.17
+Nodes (10): EDL, Moment, MusicRef, Slot, _edl(), _frames(), _parts(), _share_out() (+2 more)
 
 ### Community 21 - "CLAUDE.md: reelmaker"
 Cohesion: 0.25
@@ -217,9 +234,9 @@ Nodes (3): ADR-0002: Owner + invited friends; production-ready portfolio project
 Cohesion: 0.29
 Nodes (7): 1. Inputs, 2. Solver steps, 3. EDL (output), schema `edl@1`, 4. Edit operations (refinement vocabulary), 5. Refinement LLM contract, 6. Tests, EDIT ENGINE: AI director, code editor
 
-### Community 24 - "GIT WORKFLOW: AI implements via PRs, you merge"
-Cohesion: 0.05
-Nodes (30): ADR-0016: Agent context = intent docs + Graphify graph + CLAUDE.md/AGENTS.md, Consequences, Decision, ADR-0018: Development process, Decision, ADR-0019: Public GitHub repo, Consequences, Context (+22 more)
+### Community 24 - "DEV_PROCESS.md"
+Cohesion: 0.11
+Nodes (14): ADR-0016: Agent context = intent docs + Graphify graph + CLAUDE.md/AGENTS.md, Consequences, Decision, ADR-0018: Development process, Decision, ADR-0023: Isolated environments, lockfiles and containers, Consequences, Decision (+6 more)
 
 ### Community 25 - "ADR-0030: The user's own song with two exports is the default"
 Cohesion: 0.50
@@ -257,11 +274,11 @@ Nodes (5): 1. Quality metrics (targets; finalise thresholds after M0), 2. Golden
 Cohesion: 0.40
 Nodes (5): Note on prices, models and APIs, Read in this order, reelmaker: AI music-driven reel editor (design pack), Stack at a glance, The product in 30 seconds
 
-### Community 35 - "ADR-0020: Cluster faces and resolve places before the AI call"
+### Community 35 - "BadFile"
 Cohesion: 0.40
 Nodes (4): ADR-0020: Cluster faces and resolve places before the AI call, Consequences, Context, Decision
 
-### Community 36 - "PRIVACY AND SECURITY ([ADR-0014](adr/0014-privacy-retention.md))"
+### Community 36 - "prepare.py"
 Cohesion: 0.40
 Nodes (5): 1. Retention, 2. AI data handling, 3. Security controls, 4. User-facing, PRIVACY AND SECURITY ([ADR-0014](adr/0014-privacy-retention.md))
 
@@ -286,28 +303,28 @@ Cohesion: 0.50
 Nodes (3): Develop, reelmaker, Run it
 
 ### Community 43 - "SP2 findings: music (2026-12-31)"
-Cohesion: 0.40
+Cohesion: 0.33
 Nodes (5): Consequences, Extra: skipping a slow intro, Licences, Results, SP2 findings: music (2026-12-31)
 
-### Community 45 - "UX.md"
-Cohesion: 0.12
-Nodes (13): ADR-0013: Five-part brief and a small v1 visual vocabulary, Consequences, Decision, RISKS, Consequences, Method, Not tested, Results (+5 more)
+### Community 45 - "SP6 findings: uploads from a phone (2027-01-01)"
+Cohesion: 0.40
+Nodes (5): Consequences, Method, Not tested, Results, SP6 findings: uploads from a phone (2027-01-01)
 
 ### Community 48 - "createClient"
 Cohesion: 0.18
 Nodes (16): confirmLink(), emailLink(), signInWithGoogle(), signOut(), GET(), SignIn(), Home(), ProjectsLayout() (+8 more)
 
 ### Community 56 - "test_ingest.py"
-Cohesion: 0.15
-Nodes (21): drain(), MemoryStorage, storage(), item(), make_due(), ready(), test_a_file_deleted_meanwhile_is_ignored(), test_a_file_survives_storage_being_down() (+13 more)
+Cohesion: 0.08
+Nodes (29): drain(), Prepared, as_user(), db(), MemoryStorage, project(), storage(), item() (+21 more)
 
 ### Community 59 - "Supabase"
 Cohesion: 0.50
 Nodes (3): Hosted projects, Supabase, Try sign-in locally
 
-### Community 62 - "0025-review-suggested-moments.md"
-Cohesion: 0.22
-Nodes (7): ADR-0004: Fast first cut + chat refinement + optional director's notes, Consequences, Decision, ADR-0025: A quick review of the AI's suggested moments before the first cut, Consequences, Context, Decision
+### Community 62 - "ADR-0004: Fast first cut + chat refinement + optional director's notes"
+Cohesion: 0.50
+Nodes (3): ADR-0004: Fast first cut + chat refinement + optional director's notes, Consequences, Decision
 
 ### Community 63 - "ADR-0005: Media sources: device, then Google Drive, then Google Photos"
 Cohesion: 0.50
@@ -353,61 +370,101 @@ Nodes (3): react@19.3.1, metadata, react
 Cohesion: 0.15
 Nodes (18): devDependencies, eslint@^9, tailwindcss@4.3.5, @tailwindcss/postcss@4.3.5, @types/node@26.6.12, @types/react@19.3.4, @types/react-dom@19.3.0, typescript@^6 (+10 more)
 
-### Community 75 - "docs/README.md"
-Cohesion: 0.14
-Nodes (7): ADR-0007: Three music modes, one pipeline; library default; no manual BPM, Consequences, Context, Decision, ADR-0015: Definition of production-ready, Decision, CONTEXT: glossary
-
-### Community 76 - "scripts"
-Cohesion: 0.33
-Nodes (6): scripts, build, dev, lint, test, typecheck
+### Community 76 - "MusicAnalysis"
+Cohesion: 0.15
+Nodes (8): Hit, MusicAnalysis, Window, _cut_times(), _pace(), analyses(), quick(), test_uneven_bars_fall_back_to_beats()
 
 ### Community 78 - "health.test.ts"
-Cohesion: 0.47
-Nodes (3): GET(), Act, ReelmakerSchemas
+Cohesion: 0.28
+Nodes (6): GET(), Act, EDL, MusicRef, ReelmakerSchemas, Slot
 
 ### Community 79 - "privacy/page.tsx"
 Cohesion: 0.40
 Nodes (5): KEPT, metadata, Privacy(), SERVICES, Table()
 
 ### Community 81 - "test_music.py"
-Cohesion: 0.06
-Nodes (32): cut_points(), MusicAnalysis, Window, analyse(), load_audio(), find_beats(), _model(), best_windows() (+24 more)
+Cohesion: 0.07
+Nodes (31): BadFile, run(), analyse(), load_audio(), find_beats(), _model(), find_hits(), _listen() (+23 more)
 
 ### Community 82 - "ADR-0026: Our own section finder replaces All-In-One"
 Cohesion: 0.50
 Nodes (4): ADR-0026: Our own section finder replaces All-In-One, Consequences, Context, Decision
 
-### Community 84 - "test_queue.py"
-Cohesion: 0.07
-Nodes (26): Job, JobQueue, _alive(), connect(), main(), storage_from_env(), sweep(), SweepResult (+18 more)
+### Community 84 - "runner.py"
+Cohesion: 0.06
+Nodes (30): ingest(), _skip(), analyse_song(), _saved_window(), Job, JobQueue, _alive(), connect() (+22 more)
 
 ### Community 86 - "ERD.md"
-Cohesion: 0.50
+Cohesion: 0.67
 Nodes (3): ERD: Supabase Postgres schema, Invariants, RLS policies (summary)
 
-### Community 90 - "eslint-config-next"
+### Community 90 - "dependencies"
+Cohesion: 0.12
+Nodes (17): dependencies, @aws-sdk/client-s3@3.1200.0, @aws-sdk/s3-request-presigner@3.1200.0, next@16.5.3, react-dom@19.3.1, @reelmaker/schemas@workspace:*, @supabase/ssr@0.12.7, @supabase/supabase-js@2.121.0 (+9 more)
+
+### Community 93 - "ARCHITECTURE"
+Cohesion: 0.17
+Nodes (12): 1. Principles, 2. Components and deployment, 3.1 Upload → analysis → director's notes, 3.2 First cut, 3.3 Refinement, 3.4 Export, 3. Key flows, 4. Repository layout (monorepo) (+4 more)
+
+### Community 94 - "GIT_WORKFLOW.md"
+Cohesion: 0.18
+Nodes (8): ADR-0019: Public GitHub repo, Consequences, Context, Decision, Before you paste, KICKOFF: first prompt for Claude Code (personal laptop), Later sessions, Prompt to paste
+
+### Community 95 - "GIT WORKFLOW: AI implements via PRs, you merge"
+Cohesion: 0.25
+Nodes (8): 1. One-time setup (new laptop, ~30 min), 2. AI permissions (mirrored in CLAUDE.md and AGENTS.md), 3. Branches, commits, PRs, 4. The loop, 5. Review checklist (you), 6. Releases, 7. Cadence (typical), GIT WORKFLOW: AI implements via PRs, you merge
+
+### Community 97 - "ADR-0007: Three music modes, one pipeline; library default; no manual BPM"
+Cohesion: 0.50
+Nodes (4): ADR-0007: Three music modes, one pipeline; library default; no manual BPM, Consequences, Context, Decision
+
+### Community 98 - "ADR-0025: A quick review of the AI's suggested moments before the first cut"
+Cohesion: 0.50
+Nodes (4): ADR-0025: A quick review of the AI's suggested moments before the first cut, Consequences, Context, Decision
+
+### Community 99 - "UX: screens and interactions (mobile-first)"
+Cohesion: 0.50
+Nodes (4): Interaction rules, Screens, UX: screens and interactions (mobile-first), Visual vocabulary (v1, [ADR-0013](adr/0013-visual-vocabulary.md))
+
+### Community 100 - "ADR-0013: Five-part brief and a small v1 visual vocabulary"
+Cohesion: 0.67
+Nodes (3): ADR-0013: Five-part brief and a small v1 visual vocabulary, Consequences, Decision
+
+### Community 103 - "export_schemas.py"
+Cohesion: 0.22
+Nodes (5): render(), Act, test_act_rejects_a_share_outside_the_reel(), test_act_rejects_unknown_fields_such_as_timings(), test_schema_export_is_deterministic_and_contains_every_model()
+
+### Community 105 - "scripts"
+Cohesion: 0.33
+Nodes (6): scripts, build, dev, lint, test, typecheck
+
+### Community 107 - "eslint-config-next"
 Cohesion: 0.50
 Nodes (3): config, eslint-config-next@16.5.3, eslint-config-next
 
+### Community 108 - "ADR-0031: Cuts follow the song's hits, not only its beats"
+Cohesion: 0.50
+Nodes (4): ADR-0031: Cuts follow the song's hits, not only its beats, Consequences, Context, Decision
+
 ## Knowledge Gaps
 - **3 isolated node(s):** `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 532 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 562 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **34 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Storage` connect `handlers/music.py` to `test_ingest.py`, `test_queue.py`?**
-  _High betweenness centrality (0.185) - this node is a cross-community bridge._
+- **Why does `Storage` connect `runner.py` to `Slices`, `test_ingest.py`, `ARCHITECTURE`?**
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
 - **Are the 10 inferred relationships involving `BadFile` (e.g. with `ingest()` and `analyse_song()`) actually correct?**
   _`BadFile` has 10 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv` to the rest of the system?**
   _3 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `UX: screens and interactions (mobile-first)` be split into smaller, more focused modules?**
-  _Cohesion score 0.05472636815920398 - nodes in this community are weakly interconnected._
-- **Why does `ARCHITECTURE` connect `handlers/music.py` to `ARCHITECTURE.md`?**
-  _High betweenness centrality (0.162) - this node is a cross-community bridge._
-- **Are the 15 inferred relationships involving `MemoryStorage` (e.g. with `test_a_file_deleted_meanwhile_is_ignored()` and `test_a_file_survives_storage_being_down()`) actually correct?**
-  _`MemoryStorage` has 15 INFERRED edges - model-reasoned connections that need verification._
+  _Cohesion score 0.08859357696567 - nodes in this community are weakly interconnected._
+- **Why does `ARCHITECTURE` connect `ARCHITECTURE` to `ARCHITECTURE.md`?**
+  _High betweenness centrality (0.090) - this node is a cross-community bridge._
 - **Should `20261231000000_initial_schema.sql` be split into smaller, more focused modules?**
   _Cohesion score 0.0519311911716975 - nodes in this community are weakly interconnected._
+- **Why does `MusicAnalysis` connect `MusicAnalysis` to `test_simple_cut.py`, `simple_cut.py`, `EDIT ENGINE: AI director, code editor`, `test_ingest.py`, `test_music.py`, `domain/music.py`?**
+  _High betweenness centrality (0.085) - this node is a cross-community bridge._

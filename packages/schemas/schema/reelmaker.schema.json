@@ -50,6 +50,114 @@
       ],
       "title": "Act",
       "type": "object"
+    },
+    "EDL": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "exclusiveMinimum": 0,
+          "maximum": 60.0,
+          "title": "Duration",
+          "type": "number"
+        },
+        "music": {
+          "$ref": "#/$defs/MusicRef"
+        },
+        "schema": {
+          "const": "edl@1",
+          "title": "Schema",
+          "type": "string"
+        },
+        "slots": {
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "minItems": 1,
+          "title": "Slots",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema",
+        "duration",
+        "music",
+        "slots"
+      ],
+      "title": "EDL",
+      "type": "object"
+    },
+    "MusicRef": {
+      "additionalProperties": false,
+      "description": "The part of the stored song that plays under the reel.",
+      "properties": {
+        "audio_key": {
+          "minLength": 1,
+          "title": "Audio Key",
+          "type": "string"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        },
+        "start_s": {
+          "minimum": 0,
+          "title": "Start S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "audio_key",
+        "start_s",
+        "end_s"
+      ],
+      "title": "MusicRef",
+      "type": "object"
+    },
+    "Slot": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "media_id": {
+          "minLength": 1,
+          "title": "Media Id",
+          "type": "string"
+        },
+        "src_in": {
+          "description": "0 for photos",
+          "minimum": 0,
+          "title": "Src In",
+          "type": "number"
+        },
+        "src_out": {
+          "description": "0 for photos",
+          "minimum": 0,
+          "title": "Src Out",
+          "type": "number"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "media_id",
+        "start",
+        "end",
+        "src_in",
+        "src_out"
+      ],
+      "title": "Slot",
+      "type": "object"
     }
   },
   "title": "ReelmakerSchemas"

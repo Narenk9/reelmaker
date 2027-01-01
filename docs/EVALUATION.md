@@ -3,7 +3,7 @@
 ## 1. Quality metrics (targets; finalise thresholds after M0)
 | Metric | Definition | Target |
 |---|---|---|
-| **Beat alignment** | share of cuts within ±1 frame of a beat (downbeat where required) | ≥ 95% |
+| **Beat alignment** | share of cuts within ±1 frame of a hit ([ADR-0031](adr/0031-cut-on-the-hits.md)), and the end on a downbeat | ≥ 95% |
 | **Section alignment** | share of music section changes coinciding with an act boundary or transition | ≥ 90% |
 | **Near-duplicates** | adjacent or near slots with SigLIP2 cosine > threshold | 0 |
 | **Quality violations** | slots below blur/shake/exposure thresholds (unpinned) | ≤ 1 per reel |

@@ -54,10 +54,13 @@ def test_a_beat_that_starts_too_late_gives_no_window() -> None:
 
 def test_uneven_bars_fall_back_to_beats() -> None:
     beats = [n * 0.5 for n in range(300)]
-    steady = MusicAnalysis(bpm=120, beats=beats, downbeats=beats[::4], sections=[], windows=[])
+    empty = {"sections": [], "hits": [], "windows": []}
+    steady = MusicAnalysis(
+        bpm=120, beats=beats, downbeats=beats[::4], sections=[], hits=[], windows=[]
+    )
     assert steady.cut_points == steady.downbeats
     uneven = [b for n, b in enumerate(beats) if n % 12 in (0, 4, 6, 8)]
-    shaky = MusicAnalysis(bpm=120, beats=beats, downbeats=uneven, sections=[], windows=[])
+    shaky = MusicAnalysis(bpm=120, beats=beats, downbeats=uneven, **empty)
     assert shaky.cut_points == shaky.beats
 
 
@@ -73,7 +76,14 @@ def test_uneven_bars_fall_back_to_beats() -> None:
     ],
 )
 def test_impossible_analyses_are_refused(change: dict[str, object]) -> None:
-    good = {"bpm": 60, "beats": [0, 1, 2], "downbeats": [0], "sections": [], "windows": []}
+    good = {
+        "bpm": 60,
+        "beats": [0, 1, 2],
+        "downbeats": [0],
+        "sections": [],
+        "hits": [],
+        "windows": [],
+    }
     MusicAnalysis.model_validate(good)
     with pytest.raises(ValidationError):
         MusicAnalysis.model_validate(good | change)
@@ -90,6 +100,8 @@ def test_windows_always_start_on_a_downbeat(bars: int, levels: list[float]) -> N
     beats, downbeats = grid(bars)
     sections = find_sections(audio, downbeats)
     windows = best_windows(audio, beats, downbeats, sections)
-    MusicAnalysis(bpm=120, beats=beats, downbeats=downbeats, sections=sections, windows=windows)
+    MusicAnalysis(
+        bpm=120, beats=beats, downbeats=downbeats, sections=sections, hits=[], windows=windows
+    )
     assert windows
     assert all(w.start_s in downbeats for w in windows)

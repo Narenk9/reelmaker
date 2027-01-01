@@ -2,7 +2,7 @@
 
 from collections import Counter
 from itertools import pairwise
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -24,6 +24,17 @@ class Window(BaseModel):
         return self
 
 
+class Hit(BaseModel):
+    """A point where a cut would feel right (ADR-0031)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    time_s: float = Field(ge=0)
+    kind: Literal["downbeat", "beat", "between"]
+    strength: float = Field(description="Of the sound that starts here. Above 1 is strong")
+    brightness: float = Field(description="Of the next 2 seconds: cymbals and claps are bright")
+
+
 class MusicAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -31,6 +42,7 @@ class MusicAnalysis(BaseModel):
     beats: list[float]
     downbeats: list[float]
     sections: list[float] = Field(description="Downbeats where the song clearly changes")
+    hits: list[Hit]
     windows: list[Window] = Field(description="Best first")
 
     @model_validator(mode="after")
@@ -39,6 +51,8 @@ class MusicAnalysis(BaseModel):
             times: list[float] = getattr(self, name)
             if any(b <= a for a, b in pairwise(times)):
                 raise ValueError(f"{name} must be strictly increasing")
+        if any(b.time_s <= a.time_s for a, b in pairwise(self.hits)):
+            raise ValueError("hits must be strictly increasing")
         if not set(self.downbeats) <= set(self.beats):
             raise ValueError("every downbeat must be a beat")
         if not set(self.sections) <= set(self.downbeats):
@@ -53,9 +67,15 @@ class MusicAnalysis(BaseModel):
         return cut_points(self.beats, self.downbeats)
 
 
-def cut_points(beats: list[float], downbeats: list[float]) -> list[float]:
+def beats_per_bar(beats: list[float], downbeats: list[float]) -> int | None:
+    """The usual number, or None if the bars are too uneven to trust."""
     index = {beat: n for n, beat in enumerate(beats)}
     bars = Counter(index[b] - index[a] for a, b in pairwise(downbeats))
-    if not bars or bars.most_common(1)[0][1] < STEADY_SHARE * bars.total():
-        return beats
-    return downbeats
+    if not bars:
+        return None
+    usual, count = bars.most_common(1)[0]
+    return usual if count >= STEADY_SHARE * bars.total() else None
+
+
+def cut_points(beats: list[float], downbeats: list[float]) -> list[float]:
+    return downbeats if beats_per_bar(beats, downbeats) else beats

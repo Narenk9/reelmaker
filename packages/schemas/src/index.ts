@@ -22,3 +22,45 @@ export interface Act {
   share: number;
   title: string;
 }
+/**
+ * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
+ * via the `definition` "EDL".
+ */
+export interface EDL {
+  duration: number;
+  music: MusicRef;
+  schema: "edl@1";
+  /**
+   * @minItems 1
+   */
+  slots: [Slot, ...Slot[]];
+}
+/**
+ * The part of the stored song that plays under the reel.
+ *
+ * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
+ * via the `definition` "MusicRef".
+ */
+export interface MusicRef {
+  audio_key: string;
+  end_s: number;
+  start_s: number;
+}
+/**
+ * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
+ * via the `definition` "Slot".
+ */
+export interface Slot {
+  end: number;
+  id: string;
+  media_id: string;
+  /**
+   * 0 for photos
+   */
+  src_in: number;
+  /**
+   * 0 for photos
+   */
+  src_out: number;
+  start: number;
+}

@@ -15,4 +15,4 @@ Many songs start with a slow intro that doesn't suit a reel. The design already 
 ## Consequences
 - Uploaded songs are analysed right after upload, before media understanding. SP2 measured under 10s a song on 4 CPUs.
 - The waveform needs a small peaks file, deleted with the project's audio.
-- M1 uses the best automatic window. The picker ships in M2. Scoring weights are tuned on more songs then.
+- ~~M1 uses the best automatic window. The picker ships in M2.~~ The picker ships in M1 ([ADR-0031](0031-cut-on-the-hits.md)). Scoring weights are tuned on more songs then.

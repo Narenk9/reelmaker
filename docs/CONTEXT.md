@@ -21,7 +21,8 @@ Use these terms exactly in code, docs, prompts and UI copy. If a term changes, u
 | **Brief** | The user's creative direction: mood, story style, featured people, pacing, free text. |
 | **Director's notes** | The optional review step after analysis: people to name/feature, places, best moments, proposed story plan. |
 | **Audio source** | The song for the reel: `library` / `upload` / `platform_sync`. Always a real file used for analysis. |
-| **Music analysis** | BPM, beats, downbeats, sections (where the song changes, without names), energy curve, up to 5 candidate 60s windows, best first. Cached by audio checksum. |
+| **Music analysis** | BPM, beats, downbeats, sections (where the song changes, without names), hits, up to 5 candidate 60s windows, best first. Cached by audio checksum. |
+| **Hit** | A point where a cut would feel right: a beat, or halfway to the next one, moved onto a strong sound if there is one. |
 | **Music window** | The chosen 60s span of the song that the reel uses (e.g. 0:42–1:42). Always one continuous span. Preselected automatically; the user can change it before or after the first cut. |
 | **Story plan** | The AI director's typed plan: acts, act order and share, moment priorities per act, featured people, look, transition policy, title/captions. |
 | **Act** | A named story section ("Arrival", "Beach", "Sunset finale"), aligned to music sections by the engine. |

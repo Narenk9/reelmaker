@@ -7,9 +7,10 @@ import numpy as np
 from reelmaker_worker.domain.music import MusicAnalysis
 from reelmaker_worker.media.tools import BadFile, run
 from reelmaker_worker.music.beats import SAMPLE_RATE, find_beats
+from reelmaker_worker.music.hits import find_hits
 from reelmaker_worker.music.sections import best_windows, find_sections
 
-VERSION = "beat_this-1.1.0-final0/sections-1"  # Change it whenever results can change.
+VERSION = "beat_this-1.1.0-final0/sections-1/hits-1"  # Change it whenever results can change.
 MIN_S, MAX_S = 60, 15 * 60
 FORMATS = "mp3,aac,mov,wav,flac,ogg"
 
@@ -45,5 +46,6 @@ def analyse(audio: np.ndarray) -> MusicAnalysis:
         beats=beats,
         downbeats=downbeats,
         sections=sections,
+        hits=find_hits(audio, beats, downbeats),
         windows=windows,
     )
