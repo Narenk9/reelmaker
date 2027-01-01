@@ -1,17 +1,17 @@
 # Graph Report - reel_maker  (2027-01-01)
 
 ## Corpus Check
-- 105 files · ~29,395 words
+- 106 files · ~29,859 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 12, .example 1, .csv 1)
 
 ## Summary
-- 690 nodes · 823 edges · 77 communities (55 shown, 22 thin omitted)
+- 695 nodes · 832 edges · 79 communities (57 shown, 22 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 1 edges (avg confidence: 0.95)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `68735cbe`
+- Built from commit: `e85e05f2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -70,6 +70,7 @@
 - ADR-0004: Fast first cut + chat refinement + optional director's notes
 - ADR-0005: Media sources: device, then Google Drive, then Google Photos
 - graphify
+- docs/README.md
 - ADR-0007: Three music modes, one pipeline; library default; no manual BPM
 - test_purity.py
 - SP5 findings: worker hosting (2026-12-31)
@@ -79,7 +80,8 @@
 - ADR-0025: A quick review of the AI's suggested moments before the first cut
 - UX: screens and interactions (mobile-first)
 - ADR-0013: Five-part brief and a small v1 visual vocabulary
-- CONTEXT.md
+- ADR-0008: Hybrid: AI directs meaning, code edits timing
+- ADR-0030: The user's own song with two exports is the default
 - 0015-production-ready-definition.md
 
 ## God Nodes (most connected - your core abstractions)
@@ -105,7 +107,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (77 total, 22 thin omitted)
+## Communities (79 total, 22 thin omitted)
 
 ### Community 0 - "UX: screens and interactions (mobile-first)"
 Cohesion: 0.07
@@ -164,8 +166,8 @@ Cohesion: 0.14
 Nodes (13): concurrency, cancel-in-progress, group, env, AI_PROVIDER, name, on, pull_request (+5 more)
 
 ### Community 14 - "M1-walking-skeleton.md"
-Cohesion: 0.33
-Nodes (3): ERD: Supabase Postgres schema, Invariants, RLS policies (summary)
+Cohesion: 0.25
+Nodes (4): ERD: Supabase Postgres schema, Invariants, RLS policies (summary), RISKS
 
 ### Community 15 - "AI MODELS"
 Cohesion: 0.29
@@ -220,11 +222,11 @@ Cohesion: 0.29
 Nodes (7): 1. Reliability, 2. Observability, 3. Testing, 4. Delivery, 5. Operations, 6. UX quality bar, PRODUCTION READINESS ([ADR-0015](adr/0015-production-ready-definition.md))
 
 ### Community 29 - "RESOURCES (verify licences and activity before depending)"
-Cohesion: 0.25
+Cohesion: 0.29
 Nodes (7): AI, Dev methodology and agent context, Infrastructure, Music and editing references, Music licensing, RESOURCES (verify licences and activity before depending), Vision models (CPU)
 
 ### Community 30 - "ADR-0029: A shorter reel when the media can't fill 60 seconds"
-Cohesion: 0.50
+Cohesion: 0.40
 Nodes (4): ADR-0029: A shorter reel when the media can't fill 60 seconds, Consequences, Context, Decision
 
 ### Community 31 - "MUSIC"
@@ -276,8 +278,8 @@ Cohesion: 0.40
 Nodes (5): Consequences, Extra: skipping a slow intro, Licences, Results, SP2 findings: music (2026-12-31)
 
 ### Community 45 - "SP6 findings: uploads from a phone (2027-01-01)"
-Cohesion: 0.25
-Nodes (6): RISKS, Consequences, Method, Not tested, Results, SP6 findings: uploads from a phone (2027-01-01)
+Cohesion: 0.40
+Nodes (5): Consequences, Method, Not tested, Results, SP6 findings: uploads from a phone (2027-01-01)
 
 ### Community 62 - "ADR-0004: Fast first cut + chat refinement + optional director's notes"
 Cohesion: 0.50
@@ -300,16 +302,16 @@ Cohesion: 0.33
 Nodes (5): Consequences, Licence, Method, Results, SP3 findings: faces (2026-12-31)
 
 ### Community 68 - "SP5 findings: worker hosting (2026-12-31)"
-Cohesion: 0.50
-Nodes (4): Cost, Limits of this test, SP5 findings: worker hosting (2026-12-31), Test
+Cohesion: 0.21
+Nodes (7): ADR-0009: Next.js + Supabase + R2 + Python workers, Consequences, Decision, Cost, Limits of this test, SP5 findings: worker hosting (2026-12-31), Test
 
 ### Community 69 - "ADR-0010: Gemini for all AI roles, behind an adapter, with an evaluation harness"
 Cohesion: 0.50
 Nodes (3): ADR-0010: Gemini for all AI roles, behind an adapter, with an evaluation harness, Consequences, Decision
 
 ### Community 70 - "ARCHITECTURE.md"
-Cohesion: 0.14
-Nodes (10): ADR-0008: Hybrid: AI directs meaning, code edits timing, Consequences, Decision, ADR-0009: Next.js + Supabase + R2 + Python workers, Consequences, Decision, ADR-0027: Workers run on Modal, Consequences (+2 more)
+Cohesion: 0.33
+Nodes (4): ADR-0027: Workers run on Modal, Consequences, Context, Decision
 
 ### Community 71 - "ADR-0024: The user can choose the song section before the reel is made"
 Cohesion: 0.50
@@ -327,9 +329,17 @@ Nodes (4): Interaction rules, Screens, UX: screens and interactions (mobile-firs
 Cohesion: 0.50
 Nodes (3): ADR-0013: Five-part brief and a small v1 visual vocabulary, Consequences, Decision
 
+### Community 76 - "ADR-0008: Hybrid: AI directs meaning, code edits timing"
+Cohesion: 0.50
+Nodes (3): ADR-0008: Hybrid: AI directs meaning, code edits timing, Consequences, Decision
+
+### Community 77 - "ADR-0030: The user's own song with two exports is the default"
+Cohesion: 0.50
+Nodes (4): ADR-0030: The user's own song with two exports is the default, Consequences, Context, Decision
+
 ## Knowledge Gaps
 - **3 isolated node(s):** `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 399 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 402 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **22 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
