@@ -30,6 +30,7 @@ def analyses(db: Db, project: None, monkeypatch: pytest.MonkeyPatch) -> list[int
             beats=beats,
             downbeats=beats[::4],
             sections=[10],
+            hits=[],
             windows=[Window(start_s=10, end_s=70)],
         )
 

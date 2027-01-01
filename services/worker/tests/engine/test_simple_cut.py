@@ -1,5 +1,6 @@
 import json
 import os
+from itertools import groupby, pairwise
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,7 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from reelmaker_worker.domain.edl import EDL, FPS, Moment
-from reelmaker_worker.domain.music import MusicAnalysis, Window
+from reelmaker_worker.domain.music import Hit, MusicAnalysis, Window
 from reelmaker_worker.engine.simple_cut import TooLittleMedia, simple_cut
 
 GOLDEN = Path(__file__).parents[1] / "golden" / "simple_cut.json"
@@ -16,18 +17,28 @@ FRAME = 1 / FPS + 1e-4
 
 
 def song(
-    bpm: float = 120, start: float = 30, uneven: bool = False, per_bar: int = 4
+    bpm: float = 120,
+    start: float = 30,
+    uneven: bool = False,
+    lively: tuple[float, float] = (0, 0),
+    strong: tuple[float, ...] = (),
 ) -> tuple[MusicAnalysis, Window]:
+    """It is bright between the two `lively` times. Extra `strong` hits are given by time."""
     beats = [round(n * 60 / bpm, 2) for n in range(int(120 * bpm / 60))]
-    downbeats = (
-        [b for n, b in enumerate(beats) if n % 12 in (0, 4, 6, 8)] if uneven else beats[::per_bar]
-    )
+    downbeats = [b for n, b in enumerate(beats) if n % 12 in (0, 4, 6, 8)] if uneven else beats[::4]
+    hits: list[Hit] = []
+    for n in range(2 * len(beats) - 1):
+        time = beats[n // 2] if n % 2 == 0 else round((beats[n // 2] + beats[n // 2 + 1]) / 2, 3)
+        kind = "between" if n % 2 else "downbeat" if time in downbeats else "beat"
+        loud = 3 if time in strong else -1
+        bright = 1 if lively[0] <= time < lively[1] else 0
+        hits.append(Hit(time_s=time, kind=kind, strength=loud, brightness=bright))
     first = next(d for d in downbeats if d >= start)
     window = Window(start_s=first, end_s=first + 60)
-    return (
-        MusicAnalysis(bpm=bpm, beats=beats, downbeats=downbeats, sections=[], windows=[window]),
-        window,
+    music = MusicAnalysis(
+        bpm=bpm, beats=beats, downbeats=downbeats, sections=[], hits=hits, windows=[window]
     )
+    return music, window
 
 
 def photos(count: int) -> list[Moment]:
@@ -44,7 +55,7 @@ def cut(moments: list[Moment], bpm: float = 120) -> EDL:
 
 @st.composite
 def media(draw: st.DrawFn) -> list[Moment]:
-    lengths = draw(st.lists(st.one_of(st.none(), st.floats(0.05, 40)), min_size=1, max_size=70))
+    lengths = draw(st.lists(st.one_of(st.none(), st.floats(0.05, 40)), min_size=1, max_size=90))
     return [
         Moment(media_id=f"m{n}", kind="photo") if s is None else video(f"m{n}", s, start=n / 7)
         for n, s in enumerate(lengths)
@@ -52,109 +63,118 @@ def media(draw: st.DrawFn) -> list[Moment]:
 
 
 @settings(deadline=None, max_examples=150)
-@given(moments=media(), bpm=st.floats(60, 190), uneven=st.booleans(), start=st.floats(0, 55))
+@given(
+    moments=media(),
+    bpm=st.floats(60, 190),
+    uneven=st.booleans(),
+    start=st.floats(0, 55),
+    lively=st.tuples(st.floats(0, 120), st.floats(0, 120)),
+    strong=st.lists(st.integers(0, 480), max_size=30),
+)
 def test_every_reel_keeps_the_rules(
-    moments: list[Moment], bpm: float, uneven: bool, start: float
+    moments: list[Moment],
+    bpm: float,
+    uneven: bool,
+    start: float,
+    lively: tuple[float, float],
+    strong: list[int],
 ) -> None:
-    music, window = song(bpm, start, uneven)
+    times = [h.time_s for h in song(bpm)[0].hits]
+    loud = tuple(times[n % len(times)] for n in strong)
+    music, window = song(bpm, start, uneven, lively, loud)
     try:
         edl = simple_cut(moments, music, window, "song")
     except TooLittleMedia:
-        assert len(moments) < 8 or all(m.kind == "video" for m in moments)
+        usable = [m for m in moments if m.kind == "photo" or m.src_out - m.src_in > 1.1]
+        assert len(usable) < 4
         return
     assert edl == simple_cut(moments, music, window, "song"), "the same reel every time"
 
-    beats = [b - window.start_s for b in music.beats]
-    for slot in edl.slots:
-        assert min(abs(slot.end - b) for b in beats) <= FRAME, "cuts are on beats"
+    hits = [h.time_s - window.start_s for h in music.hits]
     ends = [d - window.start_s for d in music.cut_points]
     assert min(abs(edl.duration - d) for d in ends) <= FRAME, "the reel ends on a downbeat"
-
     known = {m.media_id: (n, m) for n, m in enumerate(moments)}
     order = [known[slot.media_id][0] for slot in edl.slots]
-    assert order == sorted(set(order)), "in order, and nothing twice"
+    assert order == sorted(order), "in the order they were taken"
     for slot in edl.slots:
-        moment, length = known[slot.media_id][1], slot.end - slot.start
-        assert length >= 0.5 - 1e-4
+        assert min(abs(slot.end - h) for h in hits) <= FRAME, "cuts are on hits"
+        assert 1 / 3 - 1e-4 <= slot.end - slot.start <= 2 + FRAME
+    for media_id, group in groupby(edl.slots, key=lambda s: s.media_id):
+        moment, shots = known[media_id][1], list(group)
         if moment.kind == "photo":
-            assert length <= 2 + FRAME
-            assert slot.src_in == slot.src_out == 0
-        else:
-            assert length <= 4 + 1e-4
-            assert slot.src_in >= moment.src_in - 1e-4
-            assert slot.src_out <= moment.src_out + 1e-4
+            assert len(shots) == 1, "no photo twice"
+            assert shots[0].src_in == shots[0].src_out == 0
+            continue
+        assert shots[0].src_in >= moment.src_in - 1e-4
+        assert shots[-1].src_out <= moment.src_out + 1e-4
+        gaps = [b.src_in - a.src_out for a, b in pairwise(shots)]
+        assert all(gap > 0.4 for gap in gaps), "the picture changes at every cut"
 
 
 @pytest.mark.parametrize("bpm", [75, 91, 94, 120, 125, 128, 174])
 def test_enough_media_fills_the_window(bpm: float) -> None:
-    mixed = [video(f"v{n}", 8) if n % 4 == 0 else p for n, p in enumerate(photos(100))]
+    mixed = [video(f"v{n}", 8) if n % 4 == 0 else p for n, p in enumerate(photos(150))]
     edl = cut(mixed, bpm)
     assert edl.duration > 60 - 4 * 60 / bpm
     used = [s.media_id for s in edl.slots]
     assert used[0] == mixed[0].media_id
     assert used[-1] == mixed[-1].media_id
+    assert len(set(used)) == len(used), "with so much media, no clip is needed twice"
 
 
-def test_every_cut_is_on_a_downbeat_when_a_bar_suits_the_media() -> None:
-    edl = cut(photos(40), 125)
-    bar = 4 * 60 / 125
-    assert all(abs(s.end / bar - round(s.end / bar)) * bar < 2 * FRAME for s in edl.slots)
+def test_lively_parts_are_cut_faster() -> None:
+    music, window = song(94, lively=(50, 70))
+    edl = simple_cut(photos(150), music, window, "song")
+    start = window.start_s
+    calm = [s.end - s.start for s in edl.slots if start + s.start < 48]
+    fast = [s.end - s.start for s in edl.slots if 51 < start + s.start < 68]
+    assert sum(calm) / len(calm) > 1.6 * sum(fast) / len(fast)
 
 
-def test_a_song_with_three_beats_in_a_bar() -> None:
-    edl = simple_cut(photos(100), *song(per_bar=3), "song")
-    assert {s.end - s.start for s in edl.slots} == {1.5}
+def test_cuts_move_to_strong_hits_between_the_beats() -> None:
+    off_beat = tuple(40.25 + n for n in range(10))
+    edl = simple_cut(photos(100), *song(strong=off_beat), "song")
+    missed = [t for t in off_beat if min(abs(s.end + 30 - t) for s in edl.slots) > FRAME]
+    assert set(missed) <= {40.25, 49.25}, "all but perhaps the first or last"
+
+
+def test_an_even_song_is_cut_evenly_on_the_beat() -> None:
+    edl = cut(photos(100))
+    half_bars = [s.end for s in edl.slots]
+    assert all(end == round(end * 2) / 2 for end in half_bars)
     assert edl.duration == 60
-
-
-@pytest.mark.parametrize("gap", [(30, 34), (50, 53.2)])
-def test_a_break_in_the_beat_does_not_shorten_the_reel(gap: tuple[float, float]) -> None:
-    music, window = song()
-    beats = [b for b in music.beats if not gap[0] < b < gap[1]]
-    music = music.model_copy(
-        update={"beats": beats, "downbeats": [d for d in music.downbeats if d in beats]}
-    )
-    edl = simple_cut(photos(100), music, window, "song")
-    assert edl.duration == 60
-    assert all(s.end - s.start >= 1 for s in edl.slots)
-
-
-def test_the_last_bar_is_not_lost_to_rounding() -> None:
-    beats = [round(59.98 + n / 2, 2) for n in range(130)]
-    window = Window(start_s=59.98, end_s=59.98 + 60)
-    assert window.end_s - window.start_s < 60
-    music = MusicAnalysis(bpm=120, beats=beats, downbeats=beats[::4], sections=[], windows=[])
-    assert simple_cut(photos(60), music, window, "song").duration == 60
-
-
-def test_photos_in_a_slow_song_take_half_a_bar() -> None:
-    edl = cut(photos(80), 90)
-    assert {round(s.end - s.start, 1) for s in edl.slots} == {1.3}
 
 
 def test_a_few_photos_make_a_shorter_reel() -> None:
-    edl = cut(photos(5))
-    assert edl.duration == 10
-    assert len(edl.slots) == 5
-    assert (edl.music.start_s, edl.music.end_s) == (30, 40)
+    edl = cut(photos(8))
+    assert 4 <= edl.duration <= 16
+    assert edl.duration % 2 == 0, "it ends on a downbeat"
+    assert edl.music.end_s == 30 + edl.duration
+    assert len(edl.slots) >= 6
 
 
-def test_few_photos_are_cut_on_strong_beats() -> None:
-    edl = cut(photos(6), 94)
-    half_bar = 2 * 60 / 94
-    assert len(edl.slots) == 6
-    assert all(abs(s.end / half_bar - round(s.end / half_bar)) < 0.05 for s in edl.slots)
+def test_long_clips_give_several_different_parts() -> None:
+    edl = cut([photos(1)[0], video("long", 40), video("short", 1.5), photos(2)[1]])
+    parts = [s for s in edl.slots if s.media_id == "long"]
+    assert len(parts) >= 3
+    assert all(b.src_in - a.src_out > 5 for a, b in pairwise(parts))
 
 
-def test_the_middle_of_a_long_video_is_used() -> None:
-    edl = cut([video("v", 24, start=10)])
-    (slot,) = edl.slots
-    assert (slot.src_in, slot.src_out) == (20, 24)
+def test_the_middle_of_a_clip_is_used() -> None:
+    edl = cut([video(f"v{n}", 24, start=10) for n in range(100)])
+    slot = edl.slots[3]
+    assert (slot.src_in + slot.src_out) / 2 == pytest.approx(22, abs=FRAME)
 
 
 def test_videos_too_short_to_see_are_left_out() -> None:
-    edl = cut([photos(1)[0], video("blink", 0.3), video("v", 5)])
-    assert [s.media_id for s in edl.slots] == ["p0", "v"]
+    edl = cut([*photos(4), video("blink", 0.3), *photos(100)[4:]])
+    assert "blink" not in [s.media_id for s in edl.slots]
+
+
+def test_the_last_bar_is_not_lost_to_rounding() -> None:
+    music, window = song(start=57)
+    late = Window(start_s=window.start_s, end_s=window.end_s - 1e-9)
+    assert simple_cut(photos(100), music, late, "song").duration == 60
 
 
 @pytest.mark.parametrize("moments", [[], [video("blink", 0.3)]])
@@ -163,13 +183,49 @@ def test_nothing_usable_is_refused(moments: list[Moment]) -> None:
         cut(moments)
 
 
+def test_one_photo_is_enough_for_a_bar() -> None:
+    assert cut(photos(1)).duration == 2
+
+
+@pytest.mark.parametrize("bpm", [75, 94, 120])
+def test_a_trip_of_short_clips_still_fills_the_reel(bpm: float) -> None:
+    edl = cut([video(f"v{n}", 1) for n in range(120)], bpm)
+    assert edl.duration > 60 - 4 * 60 / bpm
+
+
+def test_a_big_trip_is_covered_from_start_to_end() -> None:
+    trip = [video(f"{n}", 0.5) if n % 4 == 0 else photo for n, photo in enumerate(photos(300))]
+    edl = cut(trip, 94)
+    used = [int(s.media_id.strip("p")) for s in edl.slots]
+    assert used[0] <= 2
+    assert used[-1] == 299
+    assert max(b - a for a, b in pairwise(used)) < 2 * 300 / len(used)
+
+
+def test_a_break_in_the_beat_keeps_the_pace() -> None:
+    music, window = song()
+    beats = [b for b in music.beats if not 40 < b < 44]
+    downbeats = [b for b in music.downbeats if b in beats]
+    music = music.model_copy(update={"beats": beats, "downbeats": downbeats})
+    edl = simple_cut(photos(100), music, window, "song")
+    assert max(s.end - s.start for s in edl.slots) == pytest.approx(1, abs=1e-4)
+
+
+def test_the_last_downbeat_may_have_moved_past_the_end() -> None:
+    music, window = song()
+    hits = [h.model_copy(update={"time_s": 90.03}) if h.time_s == 90 else h for h in music.hits]
+    edl = simple_cut(photos(100), music.model_copy(update={"hits": hits}), window, "song")
+    assert edl.duration == 60
+
+
 def test_golden_reel() -> None:
     lengths = [None, None, 3.2, None, 12, 0.9, None, None, 1.4, 30, None, 2.1]
     moments = [
         Moment(media_id=f"m{n}", kind="photo") if s is None else video(f"m{n}", s)
         for n, s in enumerate(lengths)
     ]
-    made = json.loads(cut(moments, 94).model_dump_json())
+    music, window = song(94, lively=(36, 42), strong=(33.511, 38.617))
+    made = json.loads(simple_cut(moments, music, window, "song").model_dump_json())
     if os.environ.get("UPDATE_GOLDEN"):
         GOLDEN.write_text(json.dumps(made, indent=2) + "\n", encoding="utf-8", newline="\n")
     assert made == json.loads(GOLDEN.read_text(encoding="utf-8"))
@@ -179,16 +235,20 @@ def test_golden_reel() -> None:
 @pytest.mark.parametrize(
     "change",
     [
-        {"duration": 3},
+        {"duration": 30},
         {"music": {"audio_key": "a", "start_s": 5, "end_s": 20}},
         {"slots": []},
-        {"slots": [{"id": "s1", "media_id": "m", "start": 1, "end": 2, "src_in": 0, "src_out": 0}]},
-        {"slots": [{"id": "s1", "media_id": "m", "start": 0, "end": 2, "src_in": 0, "src_out": 3}]},
+        {"slots": [{"id": "s1", "media_id": "m", "start": 1, "end": 4, "src_in": 0, "src_out": 0}]},
+        {"slots": [{"id": "s1", "media_id": "m", "start": 0, "end": 4, "src_in": 0, "src_out": 9}]},
     ],
 )
 def test_impossible_reels_are_refused(change: dict[str, object]) -> None:
-    good = cut(photos(1)).model_dump(mode="json")
-    assert good["duration"] == 2
+    good = {
+        "schema": "edl@1",
+        "duration": 4,
+        "music": {"audio_key": "a", "start_s": 5, "end_s": 9},
+        "slots": [{"id": "s1", "media_id": "m", "start": 0, "end": 4, "src_in": 0, "src_out": 0}],
+    }
     EDL.model_validate(good)
     with pytest.raises(ValidationError):
         EDL.model_validate(good | change)

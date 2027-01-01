@@ -40,16 +40,20 @@ def analyse_song(audio_key: str, conn: Connection[Any], storage: Storage) -> Non
             conn.execute(
                 """
                 insert into music_analyses
-                  (sha256, bpm, beats, downbeats, sections, candidate_windows, analyzer_versions)
-                values (%s, %s, %s, %s, %s, %s, %s)
+                  (sha256, bpm, beats, downbeats, sections, energy, candidate_windows,
+                   analyzer_versions)
+                values (%s, %s, %s, %s, %s, %s, %s, %s)
                 on conflict (sha256) do update set bpm = excluded.bpm, beats = excluded.beats,
                   downbeats = excluded.downbeats, sections = excluded.sections,
+                  energy = excluded.energy,
                   candidate_windows = excluded.candidate_windows,
                   analyzer_versions = excluded.analyzer_versions
                 """,
                 (
                     *(sha256, found.bpm, Jsonb(found.beats), Jsonb(found.downbeats)),
-                    *(Jsonb(found.sections), Jsonb(windows), VERSION),
+                    Jsonb(found.sections),
+                    Jsonb([h.model_dump() for h in found.hits]),
+                    *(Jsonb(windows), VERSION),
                 ),
             )
             window = windows[0]

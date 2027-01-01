@@ -32,11 +32,11 @@ class StoryPlan(BaseModel):
 ## 2. Solver steps
 1. **Music window:** use the window the user chose on the Song screen; never move it. If they chose none, use the best candidate ([ADR-0024](adr/0024-choose-song-section-first.md)). A candidate should start near a section boundary, skip a slow intro, include the chorus or drop, and end on a phrase end. If it can't end naturally, fade out over 1–2s. After the first cut, the user can move it with the `set_music_window` op.
 2. **Act layout:** map acts onto the window in order. Snap act boundaries to **section boundaries**, or to downbeats when sections don't align. Respect act shares within ±15%.
-3. **Slot grid:** within each act, generate cut points on beats. Slot length follows energy and pacing:
-   - high energy → 1–2 beats
-   - medium → 2–4 beats
-   - low → 4–8 beats
-   - constraints: min 0.5s, max 4s for video, **photos ≤ 2s**, the opener can be up to 3s
+3. **Slot grid:** cut points are the song's **hits**: beats, and points halfway between them, moved onto strong onsets ([ADR-0031](adr/0031-cut-on-the-hits.md)). The pace follows the song's brightness and the pacing setting:
+   - dull parts → about 2 beats; bright parts → about 1 beat
+   - strong hits are preferred, then downbeats, then beats
+   - constraints: min 1/3s (at most 180 cuts a minute, for people with photosensitive epilepsy), max 2s. The opener can be up to 3s from M2
+   - a long clip may fill several slots, each with a different part
 4. **Assignment:** fill slots with moments to maximise a score, subject to constraints:
    - score = moment score + act priority + featured-person coverage + quality − **similarity penalty** (SigLIP2 cosine between adjacent and nearby slots) − repetition penalty
    - hard constraints:
@@ -61,7 +61,7 @@ M1 implements the part its cut needs (`domain/edl.py`): `schema`, `duration`, `m
 class Slot(BaseModel):
     id: str                       # stable across versions when content is unchanged
     act_id: str
-    start: float; end: float      # timeline seconds (snapped to beats)
+    start: float; end: float      # timeline seconds (snapped to hits)
     media_id: str
     src_in: float; src_out: float # 0/0 for photos
     speed: float                  # 1.0, or ramp spec

@@ -74,9 +74,18 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 ### 7. Beat-synced cut
 **Files:** `reelmaker_worker/domain/edl.py`, `reelmaker_worker/engine/simple_cut.py`, `tests/engine/test_simple_cut.py`
 **Produces:** `EDL`, `Slot`, and `simple_cut(moments, music: MusicAnalysis, window: Window, audio_key: str) -> EDL`. It has no random choices, so it needs no seed
-- [x] Property tests: every cut is within one frame of a beat, and of a downbeat where the lengths allow it (a bar below 120 BPM is longer than a photo may last); slots are contiguous from 0; items are in capture order; photos last ≤ 2s, give or take a frame; too little media gives a shorter reel that ends on a downbeat; no source range exceeds its clip; the same inputs give the same EDL
+- [x] The music analysis marks hits and how bright the song is there ([ADR-0031](../adr/0031-cut-on-the-hits.md))
+- [x] Property tests: every cut is within one frame of a hit, and the end of a downbeat; slots are contiguous from 0, and last 1/3s to 2s; items are in capture order; no photo and no part of a clip is shown twice; too little media gives a shorter reel; no source range exceeds its clip; the same inputs give the same EDL
 - [x] Golden test: one fixture produces the committed `tests/golden/simple_cut.json`
 - [x] Implement, export the schema and regenerate the TypeScript types
+
+### 7b. Choose the song section and tap your cuts
+**Files:** `apps/web/src/components/song-editor.tsx`, a migration for the chosen window and cuts, `engine/simple_cut.py`
+**Produces:** `audio_sources.window_start_s` chosen by the user ([ADR-0024](../adr/0024-choose-song-section-first.md)), and optional tapped cuts that the cutter keeps
+- [ ] Play the song, drag the 60s window, or pick one of up to 5 suggestions. Another user can't hear or change it
+- [ ] Tap cuts while the song plays: a large tap area on phones, the space bar on computers. Undo, clear and play back with the cuts shown
+- [ ] Taps are corrected for reaction and speaker delay, which Bluetooth makes longer, and keep the limits of 1/3s and 2s
+- [ ] Try it on a real phone
 
 ### 8. Render and export
 **Files:** `reelmaker_worker/media/render.py`, `jobs/handlers/render.py`, `tests/media/test_render.py`
