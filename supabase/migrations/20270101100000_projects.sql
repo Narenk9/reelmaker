@@ -13,7 +13,7 @@ language sql stable security definer set search_path = '' as $$
     select count(*)::int from public.audit_log a
     where a.actor_id = p.id and a.action = 'project.created'
       and a.created_at >= date_trunc('month', now(), 'Asia/Kolkata')))
-  from public.profiles p where p.id = (select auth.uid())
+  from public.profiles p where p.id = (select auth.uid()) and public.is_allowlisted()
 $$;
 
 create function public.create_project(title text, consent boolean) returns uuid
@@ -36,6 +36,13 @@ begin
     insert into public.audit_log (actor_id, action, meta)
       values (me.id, 'consent.given', '{"text": "2027-01-01"}');
   end if;
+  -- A double tap sends the same form twice. It must not use up a second reel.
+  select p.id into new_id from public.projects p
+    where p.owner_id = me.id and p.title = clean_title
+      and p.created_at > now() - interval '10 seconds'
+    limit 1;
+  if new_id is not null then return new_id; end if;
+
   if public.reels_left() < 1 then raise exception 'quota_reached'; end if;
 
   insert into public.projects (owner_id, title, consent_others)

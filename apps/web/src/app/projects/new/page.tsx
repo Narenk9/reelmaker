@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/submit-button";
 import { projectProblem } from "@/lib/projects";
 import { createClient } from "@/lib/supabase/server";
 import { createProject } from "../actions";
@@ -66,9 +67,9 @@ export default async function NewProject({
             </p>
           </fieldset>
         )}
-        <button className="rounded-lg bg-black p-3 font-medium text-white">
+        <SubmitButton>
           {profile.consented_at ? "Create" : "Agree and continue"}
-        </button>
+        </SubmitButton>
       </form>
     </>
   );

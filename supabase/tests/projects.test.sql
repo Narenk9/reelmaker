@@ -31,6 +31,8 @@ select results_eq('select title, status, music_mode, consent_others from project
   $$values ('Goa', 'draft', 'platform_sync', true)$$, 'the project starts as a draft using their own song');
 select isnt((select consented_at from profiles), null, 'the consent is remembered');
 select is(reels_left(), 2, 'a new project uses one reel');
+select is(create_project('Goa', true), (select id from projects), 'a double tap returns the same project');
+select is(reels_left(), 2, 'a double tap uses one reel');
 select lives_ok($$select create_project('Kochi', false)$$, 'consent is asked only once');
 select lives_ok($$select create_project('Ooty', false)$$, 'the third project is allowed');
 select throws_ok($$select create_project('Munnar', false)$$, 'P0001', 'quota_reached',
@@ -55,6 +57,10 @@ reset role;
 update audit_log set created_at = created_at - interval '32 days';
 set local role authenticated;
 select is(reels_left(), 3, 'the limit starts again the next month');
+reset role;
+update allowlist set status = 'revoked' where email = 'asha@example.test';
+set local role authenticated;
+select is(reels_left(), null, 'a revoked user cannot read their limit');
 reset role;
 set local role anon;
 select throws_ok($$select create_project('Goa', true)$$, '42501', null, 'signed-out visitors cannot create projects');
