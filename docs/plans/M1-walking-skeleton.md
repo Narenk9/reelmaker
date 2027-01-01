@@ -52,15 +52,16 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 
 ### 4. Job queue
 **Files:** `reelmaker_worker/jobs/queue.py`, `jobs/sweeper.py`, `tests/integration/test_queue.py`, `supabase/migrations/*_enqueue.sql`
-**Produces:** `claim(worker_id: str) -> Job | None`, `succeed(job_id)`, `fail(job_id, error: str)`, `sweep(now: datetime) -> SweepResult`; SQL `enqueue(project uuid, job_type text, key text) returns uuid`, which checks ownership and an allowed list of job types
-- [ ] Integration: two workers never claim the same job; the same key queues once; failures back off and end as `dead` at `max_attempts`; stale locks return to the queue; a client can't enqueue for another user's project
-- [ ] Implement with `FOR UPDATE SKIP LOCKED`
+**Produces:** `claim(worker_id: str) -> Job | None`, `succeed(job: Job) -> bool`, `fail(job: Job, error: str) -> bool` (false if the job now belongs to another worker), `sweep(conn, now: datetime) -> SweepResult`; SQL `enqueue(project uuid, job_type text, key text) returns uuid`, which checks ownership, an allowed list of job types, and that `key` names something real in the project
+- [x] Integration: two workers never claim the same job; the same key queues once; failures back off and end as `dead` at `max_attempts`; stale locks return to the queue; a client can't enqueue for another user's project
+- [x] Implement with `FOR UPDATE SKIP LOCKED`
 
 ### 5. Ingest
 **Files:** `reelmaker_worker/media/probe.py`, `media/proxy.py`, `jobs/handlers/ingest.py`, `tests/media/`; ffmpeg is added to `services/worker/Dockerfile`
 **Consumes:** the queue, Storage. **Produces:** `ingest(media_id: UUID) -> None`, which writes proxy, thumbnail and metadata
 - [ ] Tests on small generated files: HEIC, rotated MOV, HDR, variable frame rate, and a text file renamed `.jpg`
 - [ ] Tests: proxy and thumbnail contain **no EXIF or GPS**; a second run changes nothing; a bad file becomes `skipped` with a reason; duplicates within a project are dropped
+- [ ] Queue each file when its upload finishes, and run jobs with a time limit shorter than `STALE_AFTER` (15 min)
 - [ ] Implement `Storage` (R2 adapter plus an in-memory one for tests) and the handler
 
 ### 6. Your own song
@@ -98,6 +99,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 **Files:** `.github/workflows/deploy-staging.yml`, `reelmaker_worker/logging.py`, Sentry setup in both apps
 - [ ] Tests: each log line has `project_id` and `job_id`, with `user_id` hashed; Sentry events carry no filenames or email addresses
 - [ ] Allow uploads to the R2 bucket only from the app's own address (CORS: `PUT`, `POST`, `GET`, `DELETE`, exposing `ETag`). The development bucket allows any address
+- [ ] Run the sweeper every 5 minutes
 - [ ] Deploy to the host chosen in SP5. The owner creates the accounts and secrets
 
 ### 12. End-to-end test

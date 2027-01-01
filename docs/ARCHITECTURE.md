@@ -56,9 +56,9 @@ flowchart LR
 - Hosting code stays in a thin layer, so the image can move to Cloud Run if needed.
 
 ### Job dispatch
-- The `jobs` table in Postgres is the queue (`SELECT … FOR UPDATE SKIP LOCKED`). Each job has an `idempotency_key`, `attempts`, `run_after` (backoff) and `status`.
+- The `jobs` table in Postgres is the queue (`SELECT … FOR UPDATE SKIP LOCKED`). Each job has an `idempotency_key`, `attempts`, `run_after` (backoff) and `status`. Ingest gets 5 attempts, waiting 30 s, 1, 2 and 4 min. Delivery is at least once.
 - An API route inserts a job, then **triggers** a worker (Modal spawn) if none is draining. Workers drain the queue and exit.
-- A **sweeper** (scheduled every 5 min) re-queues stale locks, moves exhausted jobs to `dead_letter`, and triggers retention and cleanup.
+- A **sweeper** (scheduled every 5 min) re-queues stale locks (15 min), ends exhausted jobs as `dead` (view `dead_letters`), and triggers retention and cleanup.
 - Progress events go to a `project_events` table → **Supabase Realtime** → UI.
 
 ## 3. Key flows
