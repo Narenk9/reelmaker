@@ -73,10 +73,10 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 
 ### 7. Beat-synced cut
 **Files:** `reelmaker_worker/domain/edl.py`, `reelmaker_worker/engine/simple_cut.py`, `tests/engine/test_simple_cut.py`
-**Produces:** `EDL`, `Slot`, and `simple_cut(moments: list[Moment], music: MusicAnalysis, seed: int) -> EDL`
-- [ ] Property tests: every cut is within one frame of a downbeat; slots are contiguous from 0; items are in capture order; photos last ≤ 2s; too little media gives a shorter reel that ends on a downbeat; no source range exceeds its clip; the same inputs give the same EDL
-- [ ] Golden test: one fixture produces the committed `tests/golden/simple_cut.json`
-- [ ] Implement, export the schema and regenerate the TypeScript types
+**Produces:** `EDL`, `Slot`, and `simple_cut(moments, music: MusicAnalysis, window: Window, audio_key: str) -> EDL`. It has no random choices, so it needs no seed
+- [x] Property tests: every cut is within one frame of a beat, and of a downbeat where the lengths allow it (a bar below 120 BPM is longer than a photo may last); slots are contiguous from 0; items are in capture order; photos last ≤ 2s, give or take a frame; too little media gives a shorter reel that ends on a downbeat; no source range exceeds its clip; the same inputs give the same EDL
+- [x] Golden test: one fixture produces the committed `tests/golden/simple_cut.json`
+- [x] Implement, export the schema and regenerate the TypeScript types
 
 ### 8. Render and export
 **Files:** `reelmaker_worker/media/render.py`, `jobs/handlers/render.py`, `tests/media/test_render.py`

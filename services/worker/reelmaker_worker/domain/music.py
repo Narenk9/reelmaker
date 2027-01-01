@@ -53,9 +53,15 @@ class MusicAnalysis(BaseModel):
         return cut_points(self.beats, self.downbeats)
 
 
-def cut_points(beats: list[float], downbeats: list[float]) -> list[float]:
+def beats_per_bar(beats: list[float], downbeats: list[float]) -> int | None:
+    """The usual number, or None if the bars are too uneven to trust."""
     index = {beat: n for n, beat in enumerate(beats)}
     bars = Counter(index[b] - index[a] for a, b in pairwise(downbeats))
-    if not bars or bars.most_common(1)[0][1] < STEADY_SHARE * bars.total():
-        return beats
-    return downbeats
+    if not bars:
+        return None
+    usual, count = bars.most_common(1)[0]
+    return usual if count >= STEADY_SHARE * bars.total() else None
+
+
+def cut_points(beats: list[float], downbeats: list[float]) -> list[float]:
+    return downbeats if beats_per_bar(beats, downbeats) else beats

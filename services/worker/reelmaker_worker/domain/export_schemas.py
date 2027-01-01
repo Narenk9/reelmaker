@@ -6,9 +6,10 @@ from pathlib import Path
 
 from pydantic.json_schema import models_json_schema
 
+from reelmaker_worker.domain.edl import EDL
 from reelmaker_worker.domain.story_plan import Act
 
-EXPORTED = (Act,)
+EXPORTED = (Act, EDL)
 
 
 def render() -> str:

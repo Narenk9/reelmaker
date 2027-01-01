@@ -56,6 +56,7 @@ class StoryPlan(BaseModel):
 10. **Audio:** music from the window; clip audio muted except `keep_clip_audio` (ducked under the music, crossfades at slot edges); loudness target −14 LUFS.
 
 ## 3. EDL (output), schema `edl@1`
+M1 implements the part its cut needs (`domain/edl.py`): `schema`, `duration`, `music`, and slots with `id`, `start`, `end`, `media_id`, `src_in` and `src_out`. The rest comes with the slices that decide it. Times sit on a 30 fps grid.
 ```python
 class Slot(BaseModel):
     id: str                       # stable across versions when content is unchanged
