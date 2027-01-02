@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseFolder } from "@/lib/drive";
 import { projectProblem } from "@/lib/projects";
 import { hasArrived, signRead, signWhole } from "@/lib/storage/sign";
 import { createClient } from "@/lib/supabase/server";
@@ -147,4 +148,24 @@ export async function makeReel(project: string): Promise<string | null> {
   if (!error) return null;
   if (REEL_PROBLEMS.includes(error.message)) return error.message;
   throw new Error("Could not ask for the reel", { cause: error });
+}
+
+/** Starts copying a shared Google Drive folder. Returns the code of a problem, if any. */
+export async function importDrive(
+  project: string,
+  link: string,
+): Promise<string | null> {
+  const found = parseFolder(link);
+  if (!found) return "bad_link";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("import_drive", {
+    project,
+    folder: found.folder,
+    resource_key: found.resourceKey,
+  });
+  revalidatePath(`/projects/${project}`);
+  if (!error) return null;
+  if (["bad_link", "already_importing"].includes(error.message))
+    return error.message;
+  throw new Error("Could not start the import", { cause: error });
 }

@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import psycopg
 
+from reelmaker_worker.jobs.handlers.drive import import_drive
 from reelmaker_worker.jobs.handlers.ingest import ingest
 from reelmaker_worker.jobs.handlers.music import analyse_song
 from reelmaker_worker.jobs.handlers.reel import make_reel
@@ -21,6 +22,7 @@ from reelmaker_worker.storage import R2Storage, Storage
 
 Handler = Callable[[dict[str, Any], psycopg.Connection[Any], Storage], None]
 HANDLERS: dict[str, Handler] = {
+    "drive": import_drive,
     "ingest": lambda payload, conn, storage: ingest(payload["media_id"], conn, storage),
     "music": lambda payload, conn, storage: analyse_song(payload["audio_key"], conn, storage),
     "reel": make_reel,

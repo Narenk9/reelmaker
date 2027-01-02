@@ -8,7 +8,7 @@ import Uppy, {
   type UppyFile,
 } from "@uppy/core";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { addFiles, removeFile } from "@/app/projects/actions";
 import { useRefresh } from "@/components/auto-refresh";
 import { canRemove, filesSummary, mergeRows, type Row } from "@/lib/files";
@@ -69,9 +69,12 @@ function createUppy() {
 export function Uploader({
   projectId,
   saved,
+  children,
 }: {
   projectId: string;
   saved: Row[];
+  /** Other ways to add files. */
+  children?: ReactNode;
 }) {
   const refresh = useRefresh();
   const [uppy] = useState(createUppy);
@@ -304,6 +307,7 @@ export function Uploader({
           }}
         />
       </label>
+      {children}
       {busy && (
         <p>
           Keep this page open while your files upload. If you leave, the upload
