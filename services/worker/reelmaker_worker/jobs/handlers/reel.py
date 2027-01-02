@@ -54,8 +54,9 @@ def make_reel(payload: dict[str, Any], conn: Connection[Any], storage: Storage) 
     # Only now, so that an earlier reel stays until this one can be watched.
     conn.execute(
         "update projects set status = 'done', error = null, current_version_id = %s,"
-        " reels_expire_at = now() + interval '90 days' where id = %s and wanted_reel = %s",
-        (version, project_id, reel),
+        " reel_files = %s, reels_expire_at = now() + interval '90 days'"
+        " where id = %s and wanted_reel = %s",
+        (version, Jsonb(payload["files"]), project_id, reel),
     )
 
 
@@ -81,7 +82,8 @@ def _cut(payload: dict[str, Any], conn: Connection[Any]) -> EDL:
     ).fetchall()
     moments = [Moment(media_id=str(id), kind=kind, src_out=length) for id, kind, length in files]
     window = Window(start_s=song["start_s"], end_s=song["end_s"])
-    return simple_cut(moments, music, window, song["audio_key"], song["cuts"] or ())
+    keep = set(payload.get("keep") or ())
+    return simple_cut(moments, music, window, song["audio_key"], song["cuts"] or (), keep)
 
 
 def _save(project_id: str, edl: EDL, conn: Connection[Any]) -> UUID:

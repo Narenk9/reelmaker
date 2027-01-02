@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { DriveFolder } from "@/components/drive-import";
+import { GooglePhotos } from "@/components/google-photos";
 import { ReelMaker } from "@/components/reel-maker";
 import { SongUpload } from "@/components/song-upload";
 import { Uploader } from "@/components/uploader";
@@ -15,13 +17,15 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const [project, media, audio] = await Promise.all([
     supabase
       .from("projects")
-      .select("title, status, error, progress, version:current_version_id")
+      .select(
+        "title, status, error, progress, import, version:current_version_id",
+      )
       .eq("id", id)
       .neq("status", "deleted")
       .maybeSingle(),
     supabase
       .from("media_items")
-      .select("id, filename, status, error")
+      .select("id, filename, status, error, source")
       .eq("project_id", id)
       .order("filename"),
     supabase
@@ -51,29 +55,40 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const song = audio.data;
   const statuses = media.data!.map((file) => file.status as string);
   const isPreparing = statuses.includes("uploaded");
-  const notReady = isPreparing
-    ? "still_preparing"
-    : !statuses.includes("ingested")
-      ? "no_media"
-      : song?.status !== "analyzed"
-        ? song?.status === "uploaded"
-          ? "no_song"
-          : "add_song"
-        : null;
+  const isImporting = project.data.import?.state === "running";
+  const notReady = isImporting
+    ? "still_importing"
+    : isPreparing
+      ? "still_preparing"
+      : !statuses.includes("ingested")
+        ? "no_media"
+        : song?.status !== "analyzed"
+          ? song?.status === "uploaded"
+            ? "no_song"
+            : "add_song"
+          : null;
 
   const samePart =
     song?.key === reel?.data?.key &&
     song?.start === Number(reel?.data?.start) &&
     song.end !== null;
-  const saved = media.data!.map(({ id, filename, status, error }) => ({
+  const saved = media.data!.map(({ id, filename, status, error, source }) => ({
     id,
     name: filename,
-    state: fileState(status, error),
+    state: fileState(status, error, source),
   }));
   return (
     <>
       <h1 className="text-2xl font-semibold break-words">{title}</h1>
-      <Uploader projectId={id} saved={saved} />
+      <Uploader projectId={id} saved={saved}>
+        <DriveFolder projectId={id} last={project.data.import} />
+        {process.env.GOOGLE_CLIENT_ID && (
+          <GooglePhotos
+            projectId={id}
+            clientId={process.env.GOOGLE_CLIENT_ID}
+          />
+        )}
+      </Uploader>
       <SongUpload projectId={id} song={song} />
       <ReelMaker
         projectId={id}
@@ -95,6 +110,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
         }
       />
       {(isPreparing ||
+        isImporting ||
         song?.status === "uploaded" ||
         status === "exporting") && <AutoRefresh />}
     </>
