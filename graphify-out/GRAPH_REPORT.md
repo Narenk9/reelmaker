@@ -1,17 +1,17 @@
 # Graph Report - reel_maker  (2027-01-02)
 
 ## Corpus Check
-- 251 files · ~99,252 words
+- 255 files · ~102,314 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 12, .example 1, .csv 1)
 
 ## Summary
-- 1968 nodes · 4479 edges · 134 communities (98 shown, 36 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 215 edges (avg confidence: 0.92)
+- 2009 nodes · 4578 edges · 133 communities (94 shown, 39 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 217 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9d2bfb8c`
+- Built from commit: `98bccd37`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - UX: screens and interactions (mobile-first)
 - public.restart_progress
 - with
-- google-photos.tsx
+- photos.ts
 - pytest
 - ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)
 - ADR-0006: Google sign-in with magic-link fallback; invite allow-list
@@ -29,7 +29,7 @@
 - handlers/music.py
 - BUDGET (₹3,000/month cap; ~₹88/USD; researched 2026-12-30, verify)
 - drive.ts
-- ADR-0034: Google Photos files are copied while the page is open
+- google-photos.tsx
 - shots.ts
 - AI MODELS
 - PRD: reelmaker v1
@@ -43,7 +43,7 @@
 - GIT WORKFLOW: AI implements via PRs, you merge
 - runner.py
 - main.py
-- MusicAnalysis
+- createClient
 - PRODUCTION READINESS ([ADR-0015](adr/0015-production-ready-definition.md))
 - RESOURCES (verify licences and activity before depending)
 - uploader.tsx
@@ -54,41 +54,41 @@
 - BadFile
 - prepare.py
 - ADR-0011: Editor = player + story strip + chat
-- SP1 findings: Gemini understanding (2026-12-31)
+- 0025-review-suggested-moments.md
 - media-grid.tsx
 - M0 spikes plan
 - public.jobs
 - AGENTS.md: reelmaker (for Codex, Cursor, Gemini CLI and other agents)
-- prepare.py
+- Trimmer
 - ADR-0017: Export and delivery
-- SP6 findings: uploads from a phone (2027-01-01)
+- UX.md
 - rls.test.sql
 - postcss.config.mjs
-- BadFile
+- Storage
 - pnpm-workspace.yaml
 - test_ingest.py
 - handlers/drive.py
 - Supabase
 - reelmaker-worker
-- typing
+- domain/music.py
 - edit.py
 - graphify
 - song-upload.tsx
 - CutTapper
 - test_purity.py
 - ARCHITECTURE.md
-- reel-maker.tsx
+- [id]/page.tsx
 - ADR-0024: The user can choose the song section before the reel is made
 - reel.py
-- test_music.py
+- server.ts
 - public.media_items
 - docs/README.md
 - public.make_reel
-- handlers/music.py
-- projects/actions.ts
+- privacy/page.tsx
+- app/layout.tsx
 - pg_temp.asked
 - song
-- uploads.test.ts
+- sign.ts
 - runner.py
 - ERD.md
 - web/package.json
@@ -97,86 +97,85 @@
 - public.profiles
 - 20261231000000_initial_schema.sql
 - test_purity.py
-- beats.py
+- ADR-0039: The user can trim a video before the reel is made
 - index.ts
-- UX: screens and interactions (mobile-first)
+- trim_videos.test.sql
 - file_order.test.sql
-- M1-walking-skeleton.md
+- SP2 findings: music (2026-12-31)
 - pathlib
-- public.jobs
-- TooLittleMedia
+- next.config.ts
+- ADR-0031: Cuts follow the song's hits, not only its beats
 - shot-editor.tsx
 - test_edit.py
-- reels.ts
+- signRead
 - SP4 findings: smart crop and render (2026-12-31)
 - pytest
 - numpy
-- createClient
+- next
 - app/layout.tsx
-- public.enqueue
+- public.jobs
 - ADR-0038: The user can put the files in their own order
 - schemas/package.json
-- [id]/page.tsx
-- ADR-0004: Fast first cut + chat refinement + optional director's notes
+- Shared
+- ADR-0005: Media sources: device, then Google Drive, then Google Photos
 - ADR-0034: Google Photos files are copied while the page is open
 - MEDIA PIPELINE
 - ADR-0037: Files that come later are put into the reel, not into a new one
 - SongPicker
 - ADR-0036: Change single shots in a finished reel, already in M1
 - 0015-production-ready-definition.md
-- ADR-0025: A quick review of the AI's suggested moments before the first cut
 - ADR-0007: Three music modes, one pipeline; library default; no manual BPM
 - ADR-0033: Import from a pasted Google Drive link, moved into M1
 - ADR-0025: A quick review of the AI's suggested moments before the first cut
 
 ## God Nodes (most connected - your core abstractions)
-1. `MemoryStorage` - 49 edges
-2. `drain()` - 43 edges
-3. `createClient()` - 40 edges
-4. `public.projects` - 40 edges
-5. `ShotEditor()` - 38 edges
+1. `MemoryStorage` - 50 edges
+2. `drain()` - 44 edges
+3. `createClient()` - 41 edges
+4. `public.projects` - 41 edges
+5. `ShotEditor()` - 39 edges
 6. `BadFile` - 36 edges
-7. `simple_cut()` - 31 edges
-8. `Uploader()` - 30 edges
-9. `public.media_items` - 30 edges
+7. `public.media_items` - 32 edges
+8. `simple_cut()` - 31 edges
+9. `Uploader()` - 30 edges
 10. `prepare()` - 26 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `9. Progress and download` --references--> `make_reel()`  [INFERRED]
   docs/plans/M1-walking-skeleton.md → services/worker/reelmaker_worker/jobs/handlers/reel.py
-- `1. Principles` --references--> `Storage`  [INFERRED]
-  docs/ARCHITECTURE.md → services/worker/reelmaker_worker/storage.py
 - `5. Ingest` --references--> `Storage`  [INFERRED]
   docs/plans/M1-walking-skeleton.md → services/worker/reelmaker_worker/storage.py
 - `8. Render and export` --references--> `simple_cut()`  [INFERRED]
   docs/plans/M1-walking-skeleton.md → services/worker/reelmaker_worker/engine/simple_cut.py
-- `1. Inputs` --references--> `MusicAnalysis`  [INFERRED]
-  docs/EDIT_ENGINE.md → services/worker/reelmaker_worker/domain/music.py
+- `1. Principles` --references--> `Storage`  [INFERRED]
+  docs/ARCHITECTURE.md → services/worker/reelmaker_worker/storage.py
+- `5. Ports` --references--> `render_segment()`  [INFERRED]
+  docs/ARCHITECTURE.md → services/worker/reelmaker_worker/media/render.py
 
 ## Import Cycles
-- None detected.
+- 2-file cycle: `apps/web/src/components/media-grid.tsx -> apps/web/src/components/trimmer.tsx -> apps/web/src/components/media-grid.tsx`
 
-## Communities (134 total, 36 thin omitted)
+## Communities (133 total, 39 thin omitted)
 
 ### Community 0 - "UX: screens and interactions (mobile-first)"
 Cohesion: 0.09
 Nodes (15): accepted(), both(), either(), term(), problem(), web_packages(), content_problem(), find_problems() (+7 more)
 
 ### Community 1 - "public.restart_progress"
-Cohesion: 0.16
-Nodes (20): public.audio_sources, public.library_tracks, public.music_analyses, public.remove_upload(), public.fail_song_of_dead_job(), forget_song_preview, public.choose_section(), public.forget_song_preview() (+12 more)
+Cohesion: 0.11
+Nodes (26): public.audio_sources, public.library_tracks, public.music_analyses, fail_song_of_dead_job, public.fail_song_of_dead_job(), public.finish_song(), public.song_uploads, public.start_song() (+18 more)
 
 ### Community 2 - "with"
 Cohesion: 0.05
 Nodes (51): concurrency, cancel-in-progress, group, runs-on, steps, timeout-minutes, runs-on, steps (+43 more)
 
-### Community 3 - "google-photos.tsx"
-Cohesion: 0.07
-Nodes (44): answer(), maxDuration, POST(), POST(), POST(), addPhotos(), choose(), copy() (+36 more)
+### Community 3 - "photos.ts"
+Cohesion: 0.14
+Nodes (18): answer(), maxDuration, POST(), CopyProblem, counted(), hasFailed(), isGooglesFile(), isReady() (+10 more)
 
 ### Community 4 - "pytest"
-Cohesion: 0.13
-Nodes (21): add_song(), _facts(), join(), _loudness(), render_segment(), ffmpeg(), frame(), loudness() (+13 more)
+Cohesion: 0.16
+Nodes (19): add_song(), join(), render_segment(), ffmpeg(), frame(), loudness(), packets(), probe() (+11 more)
 
 ### Community 5 - "ROADMAP (~8–10 h/week → ~4–5 months to a production launch for friends)"
 Cohesion: 0.22
@@ -195,28 +194,28 @@ Cohesion: 0.10
 Nodes (19): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+11 more)
 
 ### Community 9 - "BadFile"
-Cohesion: 0.21
-Nodes (20): prepare(), video(), assert_no_private_data(), stream(), test_a_16_bit_grey_photo_keeps_its_shades(), test_a_changing_frame_rate_becomes_constant(), test_a_conversion_that_takes_too_long_is_stopped(), test_a_phone_jpeg_with_two_pictures_inside_works() (+12 more)
+Cohesion: 0.09
+Nodes (30): _even(), _photo(), _photo_time(), prepare(), Prepared, _rate(), _srgb(), _video() (+22 more)
 
 ### Community 10 - "handlers/music.py"
 Cohesion: 0.07
-Nodes (27): 10. Retention and deletion, 11. Staging and observability, 12. End-to-end test, 1. Invite-only sign-in, 2. Projects and consent, 3. Device upload, 4. Job queue, 5. Ingest (+19 more)
+Nodes (28): 10. Retention and deletion, 11. Staging and observability, 12. End-to-end test, 1. Invite-only sign-in, 2. Projects and consent, 3. Device upload, 4. Job queue, 5. Ingest (+20 more)
 
 ### Community 11 - "BUDGET (₹3,000/month cap; ~₹88/USD; researched 2026-12-30, verify)"
 Cohesion: 0.13
 Nodes (12): ADR-0003: Budget ₹3,000/month, enforced, Consequences, Context, Decision, ADR-0021: ₹3,000 covers all spend; ₹700 AI cap, Consequences, Decision, 1. Monthly cost at 30 reels/month (after launch) (+4 more)
 
 ### Community 12 - "drive.ts"
-Cohesion: 0.20
-Nodes (14): importDrive(), DriveFolder(), submit(), PATHS, SourceLabel(), DriveImport, driveProblem(), importSummary() (+6 more)
+Cohesion: 0.17
+Nodes (17): ChosenFile, FileAnswer, importDrive(), PhotoAnswer, REEL_PROBLEMS, SONG_PROBLEMS, DriveFolder(), submit() (+9 more)
 
-### Community 13 - "ADR-0034: Google Photos files are copied while the page is open"
-Cohesion: 0.40
-Nodes (4): ADR-0035: Leaving a file out keeps the rest of the reel, Consequences, Context, Decision
+### Community 13 - "google-photos.tsx"
+Cohesion: 0.15
+Nodes (19): addPhotos(), AutoRefresh(), useRefresh(), choose(), copy(), Google, google(), GooglePhotos() (+11 more)
 
 ### Community 14 - "shots.ts"
 Cohesion: 0.12
-Nodes (28): inSeconds(), OneShot(), arrange(), fill(), EditOp, fillGaps(), fits(), frame() (+20 more)
+Nodes (29): arrange(), fill(), EditOp, endsAfter(), fillGaps(), fits(), frame(), hitFrames() (+21 more)
 
 ### Community 15 - "AI MODELS"
 Cohesion: 0.29
@@ -239,8 +238,8 @@ Cohesion: 0.20
 Nodes (9): AI / engine / prompt changes, Changes, Cost impact, Docs, In plain words, Screenshots / video (UI changes), Security & privacy checklist, Tests (+1 more)
 
 ### Community 20 - "test_simple_cut.py"
-Cohesion: 0.13
-Nodes (34): Moment, simple_cut(), cut(), cuts_of(), lands_on(), media(), photos(), song() (+26 more)
+Cohesion: 0.05
+Nodes (55): 1. Inputs, 2. Solver steps, 3. EDL (output), schema `edl@1`, 4. Edit operations (refinement vocabulary), 5. Refinement LLM contract, 6. Tests, EDIT ENGINE: AI director, code editor, Moment (+47 more)
 
 ### Community 21 - "CLAUDE.md: reelmaker"
 Cohesion: 0.25
@@ -251,7 +250,7 @@ Cohesion: 0.50
 Nodes (3): ADR-0002: Owner + invited friends; production-ready portfolio project, Consequences, Decision
 
 ### Community 23 - "json"
-Cohesion: 0.23
+Cohesion: 0.22
 Nodes (5): render(), Act, test_act_rejects_a_share_outside_the_reel(), test_act_rejects_unknown_fields_such_as_timings(), test_schema_export_is_deterministic_and_contains_every_model()
 
 ### Community 24 - "GIT WORKFLOW: AI implements via PRs, you merge"
@@ -262,21 +261,21 @@ Nodes (30): ADR-0016: Agent context = intent docs + Graphify graph + CLAUDE.md/A
 Cohesion: 0.50
 Nodes (4): ADR-0030: The user's own song with two exports is the default, Consequences, Context, Decision
 
-### Community 27 - "MusicAnalysis"
-Cohesion: 0.11
-Nodes (10): Hit, MusicAnalysis, _best_paths(), _cut_times(), _frames(), _make_room(), _pace(), _parts() (+2 more)
+### Community 27 - "createClient"
+Cohesion: 0.22
+Nodes (13): signOut(), createProject(), NewProject(), Projects(), Page(), SubmitButton(), PROBLEMS, projectProblem() (+5 more)
 
 ### Community 28 - "PRODUCTION READINESS ([ADR-0015](adr/0015-production-ready-definition.md))"
 Cohesion: 0.29
 Nodes (7): 1. Reliability, 2. Observability, 3. Testing, 4. Delivery, 5. Operations, 6. UX quality bar, PRODUCTION READINESS ([ADR-0015](adr/0015-production-ready-definition.md))
 
 ### Community 29 - "RESOURCES (verify licences and activity before depending)"
-Cohesion: 0.25
-Nodes (7): AI, Dev methodology and agent context, Infrastructure, Music and editing references, Music licensing, RESOURCES (verify licences and activity before depending), Vision models (CPU)
+Cohesion: 0.15
+Nodes (11): ADR-0026: Our own section finder replaces All-In-One, Consequences, Context, Decision, AI, Dev methodology and agent context, Infrastructure, Music and editing references (+3 more)
 
 ### Community 30 - "uploader.tsx"
 Cohesion: 0.10
-Nodes (37): addFiles(), removeFile(), sortByTime(), ask(), createUppy(), FileList(), finished(), isVisibleAndOnline() (+29 more)
+Nodes (38): addFiles(), removeFile(), sortByTime(), ask(), createUppy(), FileList(), finished(), isVisibleAndOnline() (+30 more)
 
 ### Community 31 - "MUSIC"
 Cohesion: 0.33
@@ -306,13 +305,13 @@ Nodes (5): 1. Retention, 2. AI data handling, 3. Security controls, 4. User-faci
 Cohesion: 0.50
 Nodes (3): ADR-0011: Editor = player + story strip + chat, Consequences, Decision
 
-### Community 38 - "SP1 findings: Gemini understanding (2026-12-31)"
-Cohesion: 0.29
-Nodes (6): Consequences, Cost, Method, Results, SP1 findings: Gemini understanding (2026-12-31), Story plans (3.8 Flash)
+### Community 38 - "0025-review-suggested-moments.md"
+Cohesion: 0.12
+Nodes (13): ADR-0004: Fast first cut + chat refinement + optional director's notes, Consequences, Decision, ADR-0025: A quick review of the AI's suggested moments before the first cut, Consequences, Context, Decision, Consequences (+5 more)
 
 ### Community 39 - "media-grid.tsx"
-Cohesion: 0.12
-Nodes (22): @dnd-kit/sortable@10.0.0, leaveOut(), placeFile(), insideGrid(), useHold(), Card(), Change, MediaGrid() (+14 more)
+Cohesion: 0.13
+Nodes (20): leaveOut(), placeFile(), trimVideo(), insideGrid(), useHold(), Card(), Change, MediaGrid() (+12 more)
 
 ### Community 40 - "M0 spikes plan"
 Cohesion: 0.15
@@ -322,29 +321,33 @@ Nodes (13): Budget, Done when, Global constraints, M0 spikes plan, Order, SP1: G
 Cohesion: 0.50
 Nodes (3): Develop, reelmaker, Run it
 
-### Community 43 - "prepare.py"
-Cohesion: 0.14
-Nodes (8): _even(), _photo(), _photo_time(), Prepared, _rate(), _srgb(), _video(), _video_time()
+### Community 43 - "Trimmer"
+Cohesion: 0.18
+Nodes (14): Edge, inSeconds(), KEYS, Trimmer(), change(), handle(), hold(), keep() (+6 more)
 
-### Community 45 - "SP6 findings: uploads from a phone (2027-01-01)"
-Cohesion: 0.25
-Nodes (6): RISKS, Consequences, Method, Not tested, Results, SP6 findings: uploads from a phone (2027-01-01)
+### Community 45 - "UX.md"
+Cohesion: 0.09
+Nodes (17): ADR-0013: Five-part brief and a small v1 visual vocabulary, Consequences, Decision, ADR-0035: Leaving a file out keeps the rest of the reel, Consequences, Context, Decision, RISKS (+9 more)
 
-### Community 48 - "BadFile"
-Cohesion: 0.21
-Nodes (5): ingest(), _skip(), BadFile, overtaken(), fail()
+### Community 48 - "Storage"
+Cohesion: 0.18
+Nodes (7): ingest(), _skip(), analyse_song(), _prepare(), _saved_window(), Storage, overtaken()
 
 ### Community 56 - "test_ingest.py"
 Cohesion: 0.07
-Nodes (55): drain(), as_user(), MemoryStorage, ask(), file(), found(), Google, test_a_file_google_keeps_back_is_named() (+47 more)
+Nodes (61): drain(), as_user(), MemoryStorage, ask(), found(), test_a_file_google_keeps_back_is_named(), test_a_folder_is_copied(), test_a_folder_without_files() (+53 more)
 
 ### Community 58 - "handlers/drive.py"
-Cohesion: 0.08
-Nodes (19): _claims(), _copy(), drive_from_env(), import_drive(), _is_last_try(), Drive, DriveError, DriveFile (+11 more)
+Cohesion: 0.07
+Nodes (21): _claims(), _copy(), drive_from_env(), import_drive(), _is_last_try(), Drive, DriveError, DriveFile (+13 more)
 
 ### Community 59 - "Supabase"
 Cohesion: 0.50
 Nodes (3): Hosted projects, Supabase, Try sign-in locally
+
+### Community 62 - "domain/music.py"
+Cohesion: 0.18
+Nodes (4): beats_per_bar(), cut_points(), possible_starts(), test_a_part_never_runs_past_the_end_of_the_song()
 
 ### Community 63 - "edit.py"
 Cohesion: 0.14
@@ -355,8 +358,8 @@ Cohesion: 0.50
 Nodes (3): GRAPHIFY_QUERY_LOG_DISABLE, uv, graphify
 
 ### Community 65 - "song-upload.tsx"
-Cohesion: 0.22
-Nodes (13): finishSong(), startSong(), AutoRefresh(), useRefresh(), persist(), send(), sleep(), SongUpload() (+5 more)
+Cohesion: 0.19
+Nodes (15): finishSong(), startSong(), Icon(), PATHS, SourceLabel(), persist(), send(), sleep() (+7 more)
 
 ### Community 66 - "CutTapper"
 Cohesion: 0.14
@@ -370,61 +373,53 @@ Nodes (5): Consequences, Licence, Method, Results, SP3 findings: faces (2026-12-
 Cohesion: 0.09
 Nodes (18): ADR-0008: Hybrid: AI directs meaning, code edits timing, Consequences, Decision, ADR-0009: Next.js + Supabase + R2 + Python workers, Consequences, Decision, ADR-0027: Workers run on Modal, Consequences (+10 more)
 
-### Community 69 - "reel-maker.tsx"
-Cohesion: 0.28
-Nodes (14): makeReel(), Project(), CheckAndMake(), Choice(), FinishedReel(), Player(), renew(), useMake() (+6 more)
+### Community 69 - "[id]/page.tsx"
+Cohesion: 0.14
+Nodes (24): makeReel(), Project(), CheckAndMake(), Choice(), FinishedReel(), Player(), renew(), useMake() (+16 more)
 
 ### Community 71 - "ADR-0024: The user can choose the song section before the reel is made"
 Cohesion: 0.50
 Nodes (4): ADR-0024: The user can choose the song section before the reel is made, Consequences, Context, Decision
 
 ### Community 72 - "reel.py"
-Cohesion: 0.15
-Nodes (9): EDL, TooLittleMedia, _cut(), _edit(), make_reel(), _render(), _save(), _segments() (+1 more)
+Cohesion: 0.24
+Nodes (6): _cut(), _edit(), make_reel(), _render(), _save(), _segments()
 
-### Community 73 - "test_music.py"
-Cohesion: 0.19
-Nodes (11): Window, analyses(), quick(), section(), source(), test_a_bad_song_is_skipped_with_a_reason(), test_a_replaced_song_is_not_analysed(), test_a_song_is_analysed_once_per_file() (+3 more)
+### Community 73 - "server.ts"
+Cohesion: 0.33
+Nodes (7): cookieOptions, supabaseEnv(), config, proxy(), PUBLIC, visit(), @supabase/ssr
 
 ### Community 74 - "public.media_items"
-Cohesion: 0.14
-Nodes (16): public.embeddings, public.media_items, public.add_media(), public.finish_upload(), fail_media_of_dead_job, public.fail_media_of_dead_job(), public.finish_upload(), end_drive_job (+8 more)
-
-### Community 75 - "docs/README.md"
-Cohesion: 0.16
-Nodes (7): ADR-0005: Media sources: device, then Google Drive, then Google Photos, Consequences, Decision, ADR-0013: Five-part brief and a small v1 visual vocabulary, Consequences, Decision, CONTEXT: glossary
+Cohesion: 0.13
+Nodes (18): public.embeddings, public.media_items, public.add_media(), public.finish_upload(), public.remove_upload(), fail_media_of_dead_job, public.fail_media_of_dead_job(), public.finish_upload() (+10 more)
 
 ### Community 76 - "public.make_reel"
-Cohesion: 0.15
-Nodes (5): public.reel_beats(), public.file_order(), public.make_reel(), public.place_file(), public.sort_by_time()
+Cohesion: 0.19
+Nodes (5): public.reel_beats(), public.file_order(), public.place_file(), public.sort_by_time(), public.trim_video()
 
-### Community 78 - "handlers/music.py"
-Cohesion: 0.28
-Nodes (6): _analyse(), analyse_song(), _prepare(), _saved_window(), possible_starts(), test_a_part_never_runs_past_the_end_of_the_song()
-
-### Community 79 - "projects/actions.ts"
-Cohesion: 0.25
-Nodes (8): ChosenFile, FileAnswer, PhotoAnswer, REEL_PROBLEMS, SONG_PROBLEMS, songLink(), useSongLink(), renew()
+### Community 78 - "privacy/page.tsx"
+Cohesion: 0.40
+Nodes (5): KEPT, metadata, Privacy(), SERVICES, Table()
 
 ### Community 81 - "song"
 Cohesion: 0.19
-Nodes (10): best_windows(), find_sections(), song(), grid(), test_a_beat_that_starts_too_late_gives_no_window(), test_a_section_change_is_found_on_its_downbeat(), test_a_song_of_barely_a_minute_still_gets_a_window(), test_at_most_five_windows_that_differ_and_fit() (+2 more)
+Nodes (11): best_windows(), find_sections(), song(), grid(), test_a_beat_that_starts_too_late_gives_no_window(), test_a_section_change_is_found_on_its_downbeat(), test_a_song_of_barely_a_minute_still_gets_a_window(), test_at_most_five_windows_that_differ_and_fit() (+3 more)
 
-### Community 82 - "uploads.test.ts"
-Cohesion: 0.33
-Nodes (5): PART_BYTES, UploadRequest, big, link(), small
+### Community 82 - "sign.ts"
+Cohesion: 0.19
+Nodes (13): POST(), POST(), PART_BYTES, pendingFile(), pendingPhoto(), refuse(), hasArrived(), PendingFile (+5 more)
 
 ### Community 84 - "runner.py"
-Cohesion: 0.06
+Cohesion: 0.05
 Nodes (28): Job, JobQueue, _alive(), connect(), main(), storage_from_env(), sweep(), SweepResult (+20 more)
 
 ### Community 86 - "ERD.md"
-Cohesion: 0.50
+Cohesion: 0.67
 Nodes (3): ERD: Supabase Postgres schema, Invariants, RLS policies (summary)
 
 ### Community 90 - "web/package.json"
 Cohesion: 0.05
-Nodes (48): config, dependencies, @aws-sdk/client-s3@3.1200.0, @aws-sdk/lib-storage@3.1200.0, @aws-sdk/s3-request-presigner@3.1200.0, @dnd-kit/core@6.3.1, next@16.5.3, react@19.3.1 (+40 more)
+Nodes (51): config, dependencies, @aws-sdk/client-s3@3.1200.0, @aws-sdk/lib-storage@3.1200.0, @aws-sdk/s3-request-presigner@3.1200.0, @dnd-kit/core@6.3.1, @dnd-kit/sortable@10.0.0, next@16.5.3 (+43 more)
 
 ### Community 93 - "test_edit.py"
 Cohesion: 0.17
@@ -438,65 +433,61 @@ Nodes (16): public.allowlist, public.audit_log, public.is_admin(), public.is_all
 Cohesion: 0.21
 Nodes (18): edit_versions_immutable, public.app_settings, public.chat_messages, public.cost_ledger, public.director_notes, public.edit_versions, public.faces, public.feedback (+10 more)
 
+### Community 97 - "ADR-0039: The user can trim a video before the reel is made"
+Cohesion: 0.40
+Nodes (4): ADR-0039: The user can trim a video before the reel is made, Consequences, Context, Decision
+
 ### Community 98 - "index.ts"
-Cohesion: 0.15
-Nodes (12): GET(), Act, EditOps, EDL, InsertSlot, MoveSlot, MusicRef, ReelmakerSchemas (+4 more)
+Cohesion: 0.14
+Nodes (13): vitest@5.1.2, GET(), Act, EditOps, EDL, InsertSlot, MoveSlot, MusicRef (+5 more)
 
-### Community 99 - "UX: screens and interactions (mobile-first)"
-Cohesion: 0.50
-Nodes (4): Interaction rules, Screens, UX: screens and interactions (mobile-first), Visual vocabulary (v1, [ADR-0013](adr/0013-visual-vocabulary.md))
-
-### Community 101 - "M1-walking-skeleton.md"
-Cohesion: 0.11
-Nodes (16): ADR-0031: Cuts follow the song's hits, not only its beats, Consequences, Context, Decision, 1. Inputs, 2. Solver steps, 3. EDL (output), schema `edl@1`, 4. Edit operations (refinement vocabulary) (+8 more)
+### Community 101 - "SP2 findings: music (2026-12-31)"
+Cohesion: 0.33
+Nodes (5): Consequences, Extra: skipping a slow intro, Licences, Results, SP2 findings: music (2026-12-31)
 
 ### Community 103 - "pathlib"
-Cohesion: 0.16
-Nodes (6): run(), make_preview(), waveform(), test_a_damaged_song_keeps_the_timing_too(), test_the_preview_keeps_the_timing(), test_the_waveform_shows_how_loud_each_half_second_is()
+Cohesion: 0.12
+Nodes (8): _facts(), _loudness(), run(), find_beats(), _model(), make_preview(), waveform(), test_the_waveform_shows_how_loud_each_half_second_is()
 
-### Community 104 - "public.jobs"
-Cohesion: 0.28
-Nodes (7): public.dead_letters, public.jobs, end_reel_job, public.make_reel(), public.make_reel(), public.make_reel(), public.edit_reel()
-
-### Community 105 - "TooLittleMedia"
+### Community 105 - "ADR-0031: Cuts follow the song's hits, not only its beats"
 Cohesion: 0.50
-Nodes (4): ADR-0026: Our own section finder replaces All-In-One, Consequences, Context, Decision
+Nodes (4): ADR-0031: Cuts follow the song's hits, not only its beats, Consequences, Context, Decision
 
 ### Community 106 - "shot-editor.tsx"
-Cohesion: 0.14
-Nodes (27): editReel(), picture(), animateLayoutChanges(), fileOf(), Gap(), Loop(), Movable(), Row() (+19 more)
+Cohesion: 0.15
+Nodes (29): editReel(), picture(), animateLayoutChanges(), Edit, fileOf(), Gap(), inSeconds(), Loop() (+21 more)
 
 ### Community 107 - "test_edit.py"
-Cohesion: 0.19
-Nodes (8): EditOps, MusicRef, _edl(), edit(), reel(), test_a_change_touches_only_its_neighbours(), test_a_new_id_is_safe_in_a_file_name(), test_any_changes_keep_the_rules()
+Cohesion: 0.17
+Nodes (9): EditOps, EDL, MusicRef, _edl(), edit(), reel(), test_a_change_touches_only_its_neighbours(), test_a_new_id_is_safe_in_a_file_name() (+1 more)
 
-### Community 108 - "reels.ts"
-Cohesion: 0.20
-Nodes (11): GET(), fileName(), leftOut(), PROBLEMS, Reel, ReelHits, Variant, VARIANTS (+3 more)
+### Community 108 - "signRead"
+Cohesion: 0.23
+Nodes (10): GET(), KEYS, GET(), UUID, fileName(), Variant, VARIANTS, encodeRfc5987() (+2 more)
 
 ### Community 109 - "SP4 findings: smart crop and render (2026-12-31)"
 Cohesion: 0.13
 Nodes (12): ADR-0012: Input limits and speed targets, Decision, ADR-0028: Larger working copies for landscape clips above 1080p, Consequences, Context, Decision, Consequences, Crop results (+4 more)
 
 ### Community 110 - "pytest"
-Cohesion: 0.23
-Nodes (8): analyse(), load_audio(), test_a_song_is_understood(), test_common_audio_files_can_be_read(), test_files_without_sound_are_refused(), test_songs_of_the_wrong_length_are_refused(), test_sound_without_a_beat_is_refused(), test_impossible_analyses_are_refused()
+Cohesion: 0.15
+Nodes (11): _analyse(), analyse(), load_audio(), save(), test_a_song_is_understood(), test_common_audio_files_can_be_read(), test_files_without_sound_are_refused(), test_songs_of_the_wrong_length_are_refused() (+3 more)
 
 ### Community 111 - "numpy"
-Cohesion: 0.23
+Cohesion: 0.28
 Nodes (8): find_hits(), _listen(), click(), test_a_break_in_the_beat_is_counted_on(), test_a_hit_moves_onto_a_strong_sound_nearby(), test_bright_parts_are_marked(), test_hits_are_the_beats_and_the_points_between(), test_two_beats_on_the_same_sound_give_one_hit()
 
-### Community 112 - "createClient"
-Cohesion: 0.06
-Nodes (47): nextConfig, @supabase/ssr@0.12.7, GET(), KEYS, confirmLink(), emailLink(), signInWithGoogle(), signOut() (+39 more)
+### Community 112 - "next"
+Cohesion: 0.17
+Nodes (14): confirmLink(), emailLink(), signInWithGoogle(), GET(), SignIn(), Home(), ProjectsLayout(), authMessage() (+6 more)
 
 ### Community 113 - "app/layout.tsx"
 Cohesion: 0.50
 Nodes (3): ADR-0010: Gemini for all AI roles, behind an adapter, with an evaluation harness, Consequences, Decision
 
-### Community 114 - "public.enqueue"
-Cohesion: 0.24
-Nodes (6): public.enqueue(), fail_song_of_dead_job, public.enqueue(), public.finish_song(), public.song_uploads, public.start_song()
+### Community 114 - "public.jobs"
+Cohesion: 0.18
+Nodes (7): public.dead_letters, public.jobs, public.enqueue(), public.enqueue(), end_reel_job, public.make_reel(), public.make_reel()
 
 ### Community 117 - "ADR-0038: The user can put the files in their own order"
 Cohesion: 0.40
@@ -506,13 +497,9 @@ Nodes (4): ADR-0038: The user can put the files in their own order, Consequences
 Cohesion: 0.14
 Nodes (12): devDependencies, json-schema-to-typescript@16.0.0, exports, name, private, scripts, generate, type (+4 more)
 
-### Community 119 - "[id]/page.tsx"
-Cohesion: 0.21
-Nodes (7): Icon(), Arrow(), Shared, StepByStep(), Steps, [FILES, SONG, CUTS, CHECK, REEL], STEPS
-
-### Community 120 - "ADR-0004: Fast first cut + chat refinement + optional director's notes"
-Cohesion: 0.50
-Nodes (3): ADR-0004: Fast first cut + chat refinement + optional director's notes, Consequences, Decision
+### Community 120 - "ADR-0005: Media sources: device, then Google Drive, then Google Photos"
+Cohesion: 0.67
+Nodes (3): ADR-0005: Media sources: device, then Google Drive, then Google Photos, Consequences, Decision
 
 ### Community 121 - "ADR-0034: Google Photos files are copied while the page is open"
 Cohesion: 0.50
@@ -527,16 +514,12 @@ Cohesion: 0.40
 Nodes (4): ADR-0037: Files that come later are put into the reel, not into a new one, Consequences, Context, Decision
 
 ### Community 124 - "SongPicker"
-Cohesion: 0.22
-Nodes (12): chooseSection(), SongPicker(), choose(), glide(), keep(), onScroll(), pixels(), settle() (+4 more)
+Cohesion: 0.19
+Nodes (14): chooseSection(), songLink(), SongPicker(), choose(), glide(), keep(), onScroll(), pixels() (+6 more)
 
 ### Community 126 - "ADR-0036: Change single shots in a finished reel, already in M1"
-Cohesion: 0.50
+Cohesion: 0.40
 Nodes (4): ADR-0036: Change single shots in a finished reel, already in M1, Consequences, Context, Decision
-
-### Community 131 - "ADR-0025: A quick review of the AI's suggested moments before the first cut"
-Cohesion: 0.50
-Nodes (4): ADR-0025: A quick review of the AI's suggested moments before the first cut, Consequences, Context, Decision
 
 ### Community 132 - "ADR-0007: Three music modes, one pipeline; library default; no manual BPM"
 Cohesion: 0.50
@@ -551,24 +534,24 @@ Cohesion: 0.50
 Nodes (4): ADR-0029: A shorter reel when the media can't fill 60 seconds, Consequences, Context, Decision
 
 ## Knowledge Gaps
-- **4 isolated node(s):** `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv`, `ADR-0029`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 751 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **36 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **4 isolated node(s):** `ADR-0029`, `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv`
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 761 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **39 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `4. Edit operations (refinement vocabulary)` connect `M1-walking-skeleton.md` to `shots.ts`?**
-  _High betweenness centrality (0.286) - this node is a cross-community bridge._
-- **Are the 39 inferred relationships involving `MemoryStorage` (e.g. with `test_a_file_google_keeps_back_is_named()` and `test_a_folder_is_copied()`) actually correct?**
-  _`MemoryStorage` has 39 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv` to the rest of the system?**
+- **Why does `EDIT ENGINE: AI director, code editor` connect `test_simple_cut.py` to `docs/README.md`?**
+  _High betweenness centrality (0.345) - this node is a cross-community bridge._
+- **Are the 40 inferred relationships involving `MemoryStorage` (e.g. with `test_a_file_google_keeps_back_is_named()` and `test_a_folder_is_copied()`) actually correct?**
+  _`MemoryStorage` has 40 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `ADR-0029`, `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE` to the rest of the system?**
   _4 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `UX: screens and interactions (mobile-first)` be split into smaller, more focused modules?**
   _Cohesion score 0.09146341463414634 - nodes in this community are weakly interconnected._
-- **Why does `EditOp` connect `shots.ts` to `M1-walking-skeleton.md`, `shot-editor.tsx`?**
-  _High betweenness centrality (0.286) - this node is a cross-community bridge._
+- **Why does `4. Edit operations (refinement vocabulary)` connect `test_simple_cut.py` to `shots.ts`?**
+  _High betweenness centrality (0.306) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `drain()` (e.g. with `JobQueue` and `Storage`) actually correct?**
   _`drain()` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **Should `with` be split into smaller, more focused modules?**
-  _Cohesion score 0.05203619909502263 - nodes in this community are weakly interconnected._
+- **Should `public.restart_progress` be split into smaller, more focused modules?**
+  _Cohesion score 0.1141025641025641 - nodes in this community are weakly interconnected._
