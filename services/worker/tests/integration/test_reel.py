@@ -226,3 +226,70 @@ def test_it_waits_until_everything_is_there(db: Db, change: str, reason: str) ->
     db.execute(change)  # pyright: ignore[reportArgumentType, reportCallIssue]
     with pytest.raises(psycopg.errors.RaiseException, match=reason):
         ask(db)
+
+
+def test_a_file_left_out_is_gone_and_comes_back(db: Db, storage: MemoryStorage) -> None:
+    def shown() -> tuple[Any, set[str]]:
+        runner.drain(db, storage, "w1")
+        version, edl = one(
+            db,
+            "select v.id, v.edl from projects p join edit_versions v on v.id = current_version_id",
+        )
+        return version, {slot["media_id"] for slot in edl["slots"]}
+
+    ask(db)
+    first, before = shown()
+    gone = sorted(before)[0]
+    with as_user(db, OWNER):
+        db.execute("select leave_out(%s, true)", (gone,))
+    ask(db)
+    second, after = shown()
+    assert second != first
+    assert after == before - {gone}
+    assert (
+        set(
+            one(
+                db,
+                "select payload -> 'keep' from jobs where status = 'succeeded'"
+                " and payload -> 'keep' <> '[]'",
+            )[0]
+        )
+        == after
+    )
+
+    with as_user(db, OWNER):
+        db.execute("select leave_out(%s, false)", (gone,))
+    ask(db)
+    assert shown()[0] == first, "the same choice gives the same reel"
+
+
+def test_changing_one_shot_makes_only_that_one_again(db: Db, storage: MemoryStorage) -> None:
+    ask(db)
+    runner.drain(db, storage, "w1")
+    first, edl = one(
+        db, "select v.id, v.edl from projects p join edit_versions v on v.id = current_version_id"
+    )
+    before = len(stored(storage, "segments"))
+    clip = next(slot for slot in edl["slots"] if slot["src_out"])
+    moved = {"op": "replace_slot", "slot": clip["id"], "media_id": clip["media_id"], "src_in": 0}
+
+    def change(version: Any, op: dict[str, Any]) -> None:
+        with as_user(db, OWNER):
+            db.execute("select edit_reel(%s, %s, %s)", (PROJECT, version, Jsonb([op])))
+        runner.drain(db, storage, "w1")
+
+    change(first, moved)
+    assert one(db, "select status from projects") == ("done",)
+    version, parent, by, ops, new = one(
+        db,
+        "select v.id, parent_id, created_by, ops, v.edl from projects p"
+        " join edit_versions v on v.id = current_version_id",
+    )
+    assert (parent, by, ops) == (first, "user", [moved])
+    changed = [a["id"] for a, b in zip(edl["slots"], new["slots"], strict=True) if a != b]
+    assert changed == [clip["id"]]
+    assert len(stored(storage, "segments")) == before + 1
+
+    change(version, {**moved, "slot": "gone"})
+    found = one(db, "select status, error, current_version_id from projects")
+    assert found == ("failed", "bad_edit", version), "the reel stays as it was"

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Page } from "@/components/page";
 import { SubmitButton } from "@/components/submit-button";
 import { projectProblem } from "@/lib/projects";
 import { createClient } from "@/lib/supabase/server";
@@ -18,18 +19,13 @@ export default async function NewProject({
   if (error) throw new Error("Could not load your profile", { cause: error });
 
   return (
-    <>
-      <h1 className="text-2xl font-semibold">New reel</h1>
+    <Page>
+      <h1>New reel</h1>
       {problem && <p role="alert">{problem}</p>}
       <form action={createProject} className="flex flex-col gap-6">
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 font-semibold">
           Name
-          <input
-            className="rounded-lg border p-3"
-            name="title"
-            maxLength={100}
-            required
-          />
+          <input className="field" name="title" maxLength={100} required />
         </label>
         {!profile.consented_at && (
           <fieldset className="flex flex-col gap-4">
@@ -38,7 +34,7 @@ export default async function NewProject({
             </legend>
             <label className="flex items-start gap-3">
               <input
-                className="mt-1 size-5 shrink-0"
+                className="mt-1 size-5 shrink-0 accent-main"
                 type="checkbox"
                 name="permission"
                 required
@@ -51,7 +47,7 @@ export default async function NewProject({
             </label>
             <label className="flex items-start gap-3">
               <input
-                className="mt-1 size-5 shrink-0"
+                className="mt-1 size-5 shrink-0 accent-main"
                 type="checkbox"
                 name="adult"
                 required
@@ -61,7 +57,7 @@ export default async function NewProject({
             <p>
               Your files are private and are deleted 7 days after you last work
               on this project.{" "}
-              <Link className="underline" href="/privacy" target="_blank">
+              <Link className="link" href="/privacy" target="_blank">
                 Read the privacy page.
               </Link>
             </p>
@@ -71,6 +67,6 @@ export default async function NewProject({
           {profile.consented_at ? "Create" : "Agree and continue"}
         </SubmitButton>
       </form>
-    </>
+    </Page>
   );
 }

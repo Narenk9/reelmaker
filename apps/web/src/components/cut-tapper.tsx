@@ -1,27 +1,31 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { chooseCuts } from "@/app/projects/actions";
+import { useSteps } from "@/components/steps";
+import { CHECK, CUTS } from "@/lib/steps";
 import { useSongLink } from "@/components/use-song-link";
 import { cutsFromTaps, type SongHits } from "@/lib/cuts";
 import { clock } from "@/lib/songs";
 
 // Stand-ins for photos: equally light, so that quick changes don't flash.
-const PICTURES = ["bg-violet-700", "bg-rose-700", "bg-sky-700", "bg-green-800"];
+const PICTURES = ["bg-main", "bg-sky-700", "bg-violet-700", "bg-green-800"];
 const STEP_BACK = 5; // Seconds.
 
 type Mode = "ready" | "tapping" | "paused" | "done" | "watching";
 
 /** Lets the user tap along with the song, and then watch the cuts they made. */
-export function CutTapper({
+function CutTapper({
   projectId,
   song,
   url,
+  active,
 }: {
   projectId: string;
   song: SongHits;
   url: string;
+  /** Whether the user wants their own cuts. */
+  active: boolean;
 }) {
   const { start, end } = song;
   const audio = useRef<HTMLAudioElement>(null);
@@ -32,7 +36,8 @@ export function CutTapper({
   const [picture, setPicture] = useState(0);
   const at = useRef(start); // Kept here, because a new link starts from zero.
   const link = useSongLink(audio, song.key, url, interrupt);
-  const router = useRouter();
+  const { step, go, save: hold } = useSteps();
+  const isOpen = step === CUTS && active;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
   const stoppedAt = useRef(-1000);
@@ -101,16 +106,17 @@ export function CutTapper({
     if (mode === "watching") finish();
   }
 
-  async function save(list: number[] | null) {
+  async function save(list: number[], andGoOn: boolean) {
     setSaving(true);
-    const answer = await chooseCuts(projectId, song.key, start, list).catch(
-      () => "failed" as const,
-    );
-    if (answer === "saved") return router.push(`/projects/${projectId}`);
+    setProblem("");
+    const answer = await hold(
+      chooseCuts(projectId, song.key, start, list),
+    ).catch(() => "failed" as const);
     setSaving(false);
+    if (answer === "saved") return andGoOn && go(CHECK);
     setProblem(
       answer === "changed"
-        ? "The song or its part has changed. Please open this page again."
+        ? "The song or its part has changed. Please tap again."
         : "We couldn't save your cuts. Please try again.",
     );
   }
@@ -121,6 +127,7 @@ export function CutTapper({
   const press = useRef<(focused: Element | null) => boolean>(() => false);
   useEffect(() => {
     press.current = (focused) => {
+      if (!isOpen) return false;
       if (mode !== "tapping" && focused !== pad.current) {
         if (focused?.matches("a, button")) return false;
       }
@@ -190,6 +197,26 @@ export function CutTapper({
     return () => document.removeEventListener("visibilitychange", onHide);
   }, []);
 
+  // Going to another step keeps the cuts too, also without the button.
+  const leave = useRef(() => {});
+  useEffect(() => {
+    leave.current = () => {
+      interrupt();
+      if (!active) return;
+      const made =
+        mode === "done" || mode === "watching"
+          ? cuts
+          : cutsFromTaps(taps, song);
+      if (made.length && String(made) !== String(song.cuts))
+        void save(made, false);
+    };
+  });
+  const wasOpen = useRef(isOpen);
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) leave.current();
+    wasOpen.current = isOpen;
+  }, [isOpen]);
+
   const [big, small] = {
     ready: ["Start", "The song starts when you tap here."],
     tapping: ["Tap", "Each time the picture should change"],
@@ -199,12 +226,11 @@ export function CutTapper({
   }[mode];
 
   return (
-    <section className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">Tap your own cuts</h1>
         {/* Gone once the song plays, so that the buttons below fit on a phone. */}
         {mode === "ready" && (
-          <p className="text-neutral-600">
+          <p className="text-soft">
             Tap along with the song, or press the space bar. Don&apos;t worry
             about being exact: your cuts move onto the beat or sound you tapped
             to. Gaps of more than 2 seconds are filled in for you.
@@ -222,7 +248,7 @@ export function CutTapper({
 
       <button
         ref={pad}
-        className={`flex h-[45dvh] min-h-56 w-full touch-manipulation flex-col items-center justify-center gap-2 rounded-3xl text-white select-none ${PICTURES[picture % PICTURES.length]}`}
+        className={`flex h-[36dvh] min-h-44 w-full touch-manipulation flex-col items-center justify-center gap-2 rounded-3xl text-white select-none ${PICTURES[picture % PICTURES.length]}`}
         onPointerDown={(event) => {
           pressed.current = event.button === 0 && mode === "tapping";
           if (pressed.current) tap();
@@ -237,18 +263,18 @@ export function CutTapper({
         <span>{small}</span>
       </button>
 
-      <div className="relative h-10 rounded-lg bg-neutral-100">
+      <div className="relative h-10 rounded-lg bg-tint">
         {marks.map((time, n) => (
           <div
             key={n}
-            className="absolute inset-y-1 w-0.5 rounded bg-violet-700"
+            className="absolute inset-y-1 w-0.5 rounded bg-main"
             style={{ left: `${((time - start) / (end - start)) * 100}%` }}
           />
         ))}
         <div
           ref={line}
           hidden={!running && mode !== "paused"}
-          className="absolute inset-y-0 w-0.5 bg-black"
+          className="absolute inset-y-0 w-0.5 bg-ink"
         />
       </div>
       <p role="status" className="text-center tabular-nums">
@@ -263,29 +289,20 @@ export function CutTapper({
 
       {(mode === "tapping" || mode === "paused") && (
         <div className="grid grid-cols-2 gap-3">
-          <button
-            className="rounded-lg border p-3 font-medium"
-            onClick={stepBack}
-          >
+          <button className="btn" onClick={stepBack}>
             Redo {STEP_BACK} seconds
           </button>
           {mode === "tapping" ? (
-            <button
-              className="rounded-lg border p-3 font-medium"
-              onClick={interrupt}
-            >
+            <button className="btn" onClick={interrupt}>
               Pause
             </button>
           ) : (
-            <button
-              className="rounded-lg border p-3 font-medium"
-              onClick={startOver}
-            >
+            <button className="btn" onClick={startOver}>
               Start over
             </button>
           )}
           <button
-            className="col-span-2 rounded-lg border p-3 font-medium disabled:opacity-50"
+            className="btn col-span-2"
             disabled={!taps.length}
             onClick={finish}
           >
@@ -294,31 +311,78 @@ export function CutTapper({
         </div>
       )}
       {(mode === "done" || mode === "watching") && (
-        <div className="flex flex-col gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <button
-            className="w-full rounded-lg bg-black p-3 font-medium text-white disabled:opacity-50"
+            className="btn-main"
             disabled={saving}
-            onClick={() => save(cuts)}
+            onClick={() => save(cuts, true)}
           >
             Use these cuts
           </button>
-          <button
-            className="rounded-lg border p-3 font-medium"
-            onClick={startOver}
-          >
+          <button className="btn" onClick={startOver}>
             Tap again from the start
           </button>
         </div>
       )}
-      {song.cuts && (
-        <button
-          className="p-2 underline"
-          disabled={saving}
-          onClick={() => save(null)}
-        >
-          Use automatic cuts instead
+    </div>
+  );
+}
+
+/** Offers cuts that follow the song, or the user's own. */
+export function CutsChoice({
+  projectId,
+  song,
+  url,
+}: {
+  projectId: string;
+  song: SongHits;
+  url: string;
+}) {
+  const { save } = useSteps();
+  const [own, setOwn] = useState(!!song.cuts);
+  const [failed, setFailed] = useState(false);
+
+  async function automatic() {
+    setFailed(false);
+    setOwn(false);
+    if (!song.cuts) return;
+    const answer = await save(
+      chooseCuts(projectId, song.key, song.start, null),
+    ).catch(() => "failed" as const);
+    if (answer === "saved") return;
+    setOwn(true);
+    setFailed(true);
+  }
+
+  const option =
+    "flex flex-col gap-1 rounded-2xl border-2 border-line p-5 text-left transition-colors hover:border-main aria-pressed:border-main aria-pressed:bg-tint";
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button aria-pressed={!own} className={option} onClick={automatic}>
+          <b className="text-lg">Cut to the beat for me</b>
+          <span className="text-soft">
+            The cuts follow the song. Good for most reels.
+          </span>
         </button>
+        <button
+          aria-pressed={own}
+          className={option}
+          onClick={() => setOwn(true)}
+        >
+          <b className="text-lg">Tap the cuts myself</b>
+          <span className="text-soft">
+            Listen, and tap when the picture should change.
+          </span>
+        </button>
+      </div>
+      {failed && (
+        <p role="alert">We couldn&apos;t save that. Please try again.</p>
       )}
-    </section>
+      {/* Stays loaded, so that the taps are still there if the user comes back to them. */}
+      <div hidden={!own}>
+        <CutTapper projectId={projectId} song={song} url={url} active={own} />
+      </div>
+    </div>
   );
 }

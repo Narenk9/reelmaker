@@ -5,7 +5,7 @@ in whole frames, so that cuts and source ranges add up exactly.
 """
 
 from bisect import bisect
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from itertools import pairwise
 from math import log2
 from statistics import median, quantiles
@@ -24,6 +24,7 @@ KIND_COST = {"downbeat": 0, "beat": 5, "between": 12}
 STRENGTH_GAIN, PACE_COST = 6, 40
 OFF_BEAT = {"kind": "between", "strength": 0.0}
 
+KEEP_COST = 10_000_000  # More than any even spread could save.
 MUCH_LONGER = 1.5  # A reel at another pace has to be this much longer to be preferred.
 
 
@@ -37,12 +38,13 @@ def simple_cut(
     window: Window,
     audio_key: str,
     user_cuts: Sequence[float] = (),
+    keep: Collection[str] = (),
 ) -> EDL:
     """Keeps the cuts that the user tapped (seconds in the song), and adds its own only where
     those are too far apart.
 
-    If there is too much media, it uses an even spread. If there is too little, the reel is
-    shorter but still ends on a downbeat (ADR-0029).
+    If there is too much media, it uses the files in `keep` first, and an even spread of the
+    others. If there is too little, the reel is shorter but still ends on a downbeat (ADR-0029).
     """
     usable = [m for m in moments if _frames(m) >= MIN_SLOT]
     if not usable:
@@ -54,7 +56,7 @@ def simple_cut(
     for slower, longest in ((1, MAX_SLOT), (1, typical), (2, MAX_SLOT)):
         endings = _cut_times(music, window, user_cuts, slower, longest)
         for cuts in endings:
-            shots = _share_out(usable, [b - a for a, b in pairwise(cuts)])
+            shots = _share_out(usable, [b - a for a, b in pairwise(cuts)], keep)
             if shots is not None:
                 if best is None or cuts[-1] > best[0]:
                     factor = MUCH_LONGER if best is None else 1
@@ -63,7 +65,7 @@ def simple_cut(
         if best and endings and best[1] is endings[0]:
             break
     if best is None and user_cuts:  # Too few moments for even the first of those cuts.
-        return simple_cut(moments, music, window, audio_key)
+        return simple_cut(moments, music, window, audio_key, keep=keep)
     if best is None:
         raise TooLittleMedia
     return _edl(usable, best[2], best[1], window, audio_key)
@@ -205,7 +207,9 @@ def _parts(moment: Moment) -> int:
     return max(1, min(MAX_PARTS, _frames(moment) // (MIN_SLOT + PART_GAP)))
 
 
-def _share_out(moments: Sequence[Moment], lengths: list[int]) -> list[int] | None:
+def _share_out(
+    moments: Sequence[Moment], lengths: list[int], keep: Collection[str]
+) -> list[int] | None:
     """How many slots in a row each moment fills, or None if they can't fill them all.
 
     With few moments, it uses them all if it can, and takes extra parts from the longest clips.
@@ -221,7 +225,8 @@ def _share_out(moments: Sequence[Moment], lengths: list[int]) -> list[int] | Non
     choices: list[list[int]] = []
     for index, moment in enumerate(moments):
         available = _frames(moment)
-        after = [c + 1000 for c in cost]
+        skip = KEEP_COST if moment.media_id in keep else 1000
+        after = [c + skip for c in cost]
         choice = [0] * (slots + 1)
         for parts in range(1, _parts(moment) + 1):
             for end in range(parts, slots + 1):
