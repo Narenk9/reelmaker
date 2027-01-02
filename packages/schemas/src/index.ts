@@ -116,8 +116,9 @@ export interface MoveSlot {
   slot: string;
 }
 /**
- * Puts another photo or video between two shots. Those after it move on by one place. The
- * reel gets longer up to a minute, and after that its last shot drops out.
+ * Puts another photo or video between two shots. The reel gets longer, and those after it
+ * move on by one place. If it can't get longer, the user says which shot to take out, and only
+ * those in between move.
  *
  * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
  * via the `definition` "InsertSlot".
@@ -129,6 +130,10 @@ export interface InsertSlot {
   before: string | null;
   media_id: string;
   op: "insert_slot";
+  /**
+   * The slot that makes room, in a full reel
+   */
+  out?: string | null;
   /**
    * A new id
    */

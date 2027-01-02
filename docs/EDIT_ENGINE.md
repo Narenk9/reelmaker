@@ -93,7 +93,7 @@ All chat requests and gestures become a list of `EditOp`s, validated against the
 | `replace_slot(slot, media_id, src_in)` | show another file, or another moment of the same video. In M1 ([ADR-0036](adr/0036-change-single-shots.md)). Chat can find the file with a `query`, resolved by SigLIP2 search |
 | `resize_slot(slot, end)` | move the cut after the slot to another hit; the next slots make room. In M1 |
 | `move_slot(slot, before)` | show the slot earlier or later. The cuts stay, and the pictures in between move on by one. In M1 |
-| `insert_slot(slot, media_id, src_in, before)` | put in another file. Those after it move on by one place. The reel grows up to 60 s, and after that its last shot drops out. In M1 |
+| `insert_slot(slot, media_id, src_in, before, out)` | put in another file. The reel grows up to 60 s, and those after it move on by one place. In a full reel the slot `out` makes room, and only those in between move. In M1 |
 | `swap_slots(a, b)` | exchange two slots |
 | `feature_person(person, weight)` / `reduce_person(person)` | adjust screen time ("less of me") |
 | `set_look(look)` | change the colour preset |

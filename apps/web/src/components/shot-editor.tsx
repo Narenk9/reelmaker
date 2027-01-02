@@ -49,6 +49,7 @@ import {
   fillGaps,
   hitFrames,
   insertAt,
+  isFull,
   isSame,
   lengthsOf,
   moveTo,
@@ -132,7 +133,9 @@ export function ShotEditor({
   const [open, setOpen] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [noFit, setNoFit] = useState(false);
-  const [droppedOut, setDroppedOut] = useState(false);
+  // A file for a full reel, until the user has chosen which shot makes room.
+  const [full, setFull] = useState<{ file: Picture; position: number }>();
+  const fullDialog = useRef<HTMLDialogElement>(null);
   // A file that is dragged in: which one, and where it would go.
   const [coming, setComing] = useState<{ id: string; at: number | null }>();
   const [looking, setLooking] = useState<string | null>(null);
@@ -202,15 +205,22 @@ export function ShotEditor({
     toggle(file);
   }
 
-  function putIn(file: Picture, position: number) {
+  /** In a full reel the user first chooses which shot goes `out`. */
+  function putIn(file: Picture, position: number, out?: string) {
+    if (!out && isFull(shots, frames)) {
+      setFull({ file, position });
+      fullDialog.current!.showModal();
+      return;
+    }
+    const op = insertAt(shots, newId(), file, position, out);
+    if (applyOp(shots, op, lengths, frames)) change(op, op.slot);
+    else setNoFit(true);
+  }
+
+  function newId() {
     const taken = [...slots, ...shots, ...mine].map(({ id }) => id);
     const numbers = taken.map((id) => Number(/^n(\d+)$/.exec(id)?.[1] ?? 0));
-    const id = `n${Math.max(...numbers) + 1}`;
-    const op = insertAt(shots, id, file, position);
-    const after = applyOp(shots, op, lengths, frames);
-    if (!after) return setNoFit(true);
-    change(op, id);
-    setDroppedOut(after.length === shots.length);
+    return `n${Math.max(...numbers) + 1}`;
   }
 
   /** Keeps a gap open where a file that is dragged in would go. */
@@ -240,7 +250,6 @@ export function ShotEditor({
   function change(op: EditOp, about: string) {
     setProblem(null);
     setNoFit(false);
-    setDroppedOut(false);
     const last = edits.at(-1)?.ops.at(-1);
     const earlier = edits.slice(0, -1);
     const base = apply(
@@ -302,12 +311,6 @@ export function ShotEditor({
           place, or a photo would show twice in a row.
         </p>
       )}
-      {droppedOut && (
-        <p role="status">
-          The reel can&apos;t get longer, so its last shot dropped out. Undo
-          brings it back.
-        </p>
-      )}
       {changes > 0 && !making && (
         <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-deep p-3 pl-5 text-white">
           <p role="status">
@@ -321,10 +324,7 @@ export function ShotEditor({
             {edits.length > 0 && (
               <button
                 className="min-h-11 px-3 font-bold underline"
-                onClick={() => {
-                  setDroppedOut(false);
-                  setEdits(edits.slice(0, -1));
-                }}
+                onClick={() => setEdits(edits.slice(0, -1))}
               >
                 Undo
               </button>
@@ -507,6 +507,72 @@ export function ShotEditor({
                 Close
               </button>
             </div>
+          </div>
+        )}
+      </dialog>
+      <dialog
+        ref={fullDialog}
+        aria-label="Choose which shot to take out"
+        onClose={(event) => {
+          if (!event.currentTarget.open) setFull(undefined);
+        }}
+        className="m-auto w-[min(94vw,52rem)] rounded-2xl p-4 backdrop:bg-deep/80 md:p-6"
+      >
+        {full && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
+              <img
+                src={picture(full.file.id, "small")}
+                alt={full.file.name}
+                className="size-20 shrink-0 rounded-lg object-cover"
+              />
+              <div>
+                <h3 className="text-xl font-bold">Your reel is full</h3>
+                <p>Which shot should make room for this one?</p>
+              </div>
+            </div>
+            <ul className="grid max-h-[55dvh] grid-cols-4 gap-1.5 overflow-y-auto p-1 sm:grid-cols-6">
+              {shots.map((one, n) => {
+                const op = insertAt(
+                  shots,
+                  "n0",
+                  full.file,
+                  full.position,
+                  one.id,
+                );
+                return (
+                  <li key={one.id} className="relative aspect-square">
+                    <button
+                      aria-label={`Take out shot ${n + 1}`}
+                      disabled={!applyOp(shots, op, lengths, frames)}
+                      className="size-full overflow-hidden rounded-lg bg-tint hover:ring-3 hover:ring-main disabled:opacity-25"
+                      onClick={() => {
+                        fullDialog.current!.close();
+                        putIn(full.file, full.position, one.id);
+                      }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
+                      <img
+                        src={picture(one.media_id, "small")}
+                        alt=""
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
+                    </button>
+                    <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-black/60 px-1 text-xs font-bold text-white">
+                      {n + 1}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              className="btn self-start"
+              onClick={() => fullDialog.current!.close()}
+            >
+              Cancel
+            </button>
           </div>
         )}
       </dialog>

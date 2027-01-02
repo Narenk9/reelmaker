@@ -109,10 +109,8 @@ def _move(
     to = _position(others, op.before)
     if to == at:
         raise BadEdit("no other place")
-    first, last = min(at, to), max(at, to) + 1
-    order = [*others[:to], slots[at], *others[to:]][first:last]
-    cuts = [_frame(slots[first].start), *(_frame(s.end) for s in slots[first:last])]
-    return _arrange(slots[:first], order, slots[last:], cuts, lengths, allowed, wanted)
+    order = [*others[:to], slots[at], *others[to:]]
+    return _rearrange(slots, order, at, to, lengths, allowed, wanted)
 
 
 def _insert(
@@ -125,34 +123,59 @@ def _insert(
 ) -> list[Slot]:
     if op.media_id not in lengths or any(slot.id == op.slot for slot in slots):
         raise BadEdit("no such file, or the id is taken")
+    wanted[op.slot] = op.src_in
+
+    def new(place: Slot) -> Slot:
+        end = min(place.end, place.start + MAX_SLOT / FPS)
+        ids = {"id": op.slot, "media_id": op.media_id}
+        return Slot(**ids, start=place.start, end=end, src_in=0, src_out=0)
+
+    if op.out is not None:
+        at = _position(slots, op.out)
+        others = [*slots[:at], *slots[at + 1 :]]
+        to = at if op.before == op.out else _position(others, op.before)
+        order = [*others[:to], new(slots[to]), *others[to:]]
+        return _rearrange(slots, order, at, to, lengths, allowed, wanted)
+
     to = _position(slots, op.before)
-    reel_end = _frame(slots[-1].end)
+    order = [new(slots[min(to, len(slots) - 1)]), *slots[to:]]
+    cuts = [*(_frame(s.start) for s in slots[to:]), _frame(slots[-1].end)]
+    for end in _ends(cuts[-1], allowed, endings):
+        try:
+            return _arrange(slots[:to], order, [], [*cuts, end], lengths, allowed, wanted)
+        except BadEdit:
+            pass
+    raise BadEdit("the reel is full, or it doesn't fit")
+
+
+def _ends(reel_end: int, allowed: set[int], endings: set[int]) -> list[int]:
+    """Where the reel could end with one more shot, best first: the latest downbeat, or else the
+    latest hit, but only if another file can still bring it to a downbeat. Some songs have none."""
     limit = int(MAX_REEL_S * FPS)
-    last_ending = max((hit for hit in endings if hit <= limit), default=0)
-    # Where the longer reel could end: the latest downbeat, or else the latest hit, but only if
-    # another file can still bring the reel to a downbeat. Some songs have none.
+    last = max((hit for hit in endings if hit <= limit), default=0)
     ends = [
         hit
         for hit in allowed
         if reel_end + MIN_SLOT <= hit <= min(reel_end + MAX_SLOT, limit)
-        and (not endings or hit in endings or hit + MIN_SLOT <= last_ending)
+        and (not endings or hit in endings or hit + MIN_SLOT <= last)
     ]
-    ends.sort(key=lambda hit: (hit in endings, hit), reverse=True)
-    rest = slots
-    if not ends:
-        to, rest = min(to, len(slots) - 1), slots[:-1]
-    place = slots[min(to, len(slots) - 1)]
-    end = min(place.end, place.start + MAX_SLOT / FPS)
-    new = Slot(id=op.slot, media_id=op.media_id, start=place.start, end=end, src_in=0, src_out=0)
-    wanted[op.slot] = op.src_in
-    cuts = [*(_frame(s.start) for s in slots[to:]), reel_end]
-    for more in [[end] for end in ends] or [[]]:
-        try:
-            order = [new, *rest[to:]]
-            return _arrange(slots[:to], order, [], [*cuts, *more], lengths, allowed, wanted)
-        except BadEdit:
-            pass
-    raise BadEdit("it doesn't fit")
+    return sorted(ends, key=lambda hit: (hit in endings, hit), reverse=True)
+
+
+def _rearrange(
+    slots: list[Slot],
+    order: list[Slot],
+    at: int,
+    to: int,
+    lengths: Mapping[str, float | None],
+    allowed: set[int],
+    wanted: Mapping[str, float],
+) -> list[Slot]:
+    """Shows `order` in the places of `slots`. They differ only between `at` and `to`."""
+    first, last = min(at, to), max(at, to) + 1
+    cuts = [_frame(slots[first].start), *(_frame(s.end) for s in slots[first:last])]
+    between = order[first:last]
+    return _arrange(slots[:first], between, slots[last:], cuts, lengths, allowed, wanted)
 
 
 def _position(slots: list[Slot], before: str | None) -> int:

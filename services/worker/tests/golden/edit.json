@@ -194,8 +194,8 @@
       "changed": null
     },
     {
-      "name": "put in between: those after it move on, and the last one drops out of a full reel",
-      "ops": [{ "op": "insert_slot", "slot": "n1", "media_id": "v1", "src_in": 0, "before": "s4" }],
+      "name": "put in between: those after it move on, up to the one that is taken out",
+      "ops": [{ "op": "insert_slot", "slot": "n1", "media_id": "v1", "src_in": 0, "before": "s4", "out": "s5" }],
       "result": [
         ["s1", "p1", 0, 1, 0, 0],
         ["s2", "v1", 1, 2.5, 3, 4.5],
@@ -205,9 +205,25 @@
       ]
     },
     {
-      "name": "put at the end of a full reel: it takes the last place",
-      "ops": [{ "op": "insert_slot", "slot": "n1", "media_id": "p1", "src_in": 0, "before": null }],
+      "name": "put at the end of a full reel, in place of the last one",
+      "ops": [{ "op": "insert_slot", "slot": "n1", "media_id": "p1", "src_in": 0, "before": null, "out": "s5" }],
       "changed": { "s5": ["n1", "p1", 4, 6, 0, 0] }
+    },
+    {
+      "name": "put in after the one that is taken out: those in between move back",
+      "ops": [{ "op": "insert_slot", "slot": "n1", "media_id": "v1", "src_in": 0, "before": "s5", "out": "s2" }],
+      "result": [
+        ["s1", "p1", 0, 1, 0, 0],
+        ["s3", "p2", 1, 2.5, 0, 0],
+        ["s4", "v2", 2.5, 3, 0.5, 1],
+        ["n1", "v1", 3, 4, 0, 1],
+        ["s5", "p3", 4, 6, 0, 0]
+      ]
+    },
+    {
+      "name": "put in right where one is taken out",
+      "ops": [{ "op": "insert_slot", "slot": "n1", "media_id": "p3", "src_in": 0, "before": "s2", "out": "s2" }],
+      "changed": { "s2": ["n1", "p3", 1, 2.5, 0, 0] }
     },
     {
       "name": "put first into a shorter reel: it gets longer, up to the latest downbeat",
@@ -251,11 +267,11 @@
       ]
     },
     {
-      "name": "a reel that ends on the last downbeat is full",
+      "name": "a reel that ends on the last downbeat is full, so one has to be taken out",
       "hits": [17, 17.5],
       "downbeats": [14, 16],
       "ops": [{ "op": "insert_slot", "slot": "n1", "media_id": "p1", "src_in": 0, "before": null }],
-      "changed": { "s5": ["n1", "p1", 4, 6, 0, 0] }
+      "changed": null
     },
     {
       "name": "not put in under an id that is taken",

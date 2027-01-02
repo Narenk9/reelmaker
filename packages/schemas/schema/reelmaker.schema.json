@@ -118,7 +118,7 @@
     },
     "InsertSlot": {
       "additionalProperties": false,
-      "description": "Puts another photo or video between two shots. Those after it move on by one place. The\nreel gets longer up to a minute, and after that its last shot drops out.",
+      "description": "Puts another photo or video between two shots. The reel gets longer, and those after it\nmove on by one place. If it can't get longer, the user says which shot to take out, and only\nthose in between move.",
       "properties": {
         "before": {
           "anyOf": [
@@ -141,6 +141,19 @@
           "const": "insert_slot",
           "title": "Op",
           "type": "string"
+        },
+        "out": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The slot that makes room, in a full reel",
+          "title": "Out"
         },
         "slot": {
           "description": "A new id",

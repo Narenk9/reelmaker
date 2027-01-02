@@ -71,6 +71,7 @@ ONE = st.one_of(
             "media_id": st.sampled_from(list(SHARED["lengths"])),
             "src_in": st.floats(0, 9),
             "before": st.one_of(st.none(), ID),
+            "out": st.one_of(st.none(), ID),
         }
     ),
 )

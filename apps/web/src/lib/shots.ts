@@ -112,8 +112,20 @@ function move(
   const others = shots.filter((_, n) => n !== at);
   const to = positionOf(others, before);
   if (to < 0 || to === at) return null;
-  const [first, last] = [Math.min(at, to), Math.max(at, to) + 1];
   const order = [...others.slice(0, to), shots[at]!, ...others.slice(to)];
+  return rearrange(shots, order, at, to, lengths, hits);
+}
+
+/** Shows `order` in the places of `shots`. They differ only between `at` and `to`. */
+function rearrange(
+  shots: Shot[],
+  order: Shot[],
+  at: number,
+  to: number,
+  lengths: Lengths,
+  hits: Hits,
+): Shot[] | null {
+  const [first, last] = [Math.min(at, to), Math.max(at, to) + 1];
   const places = shots.slice(first, last);
   return arrange(
     shots.slice(0, first),
@@ -131,25 +143,8 @@ function insert(
   lengths: Lengths,
   hits: Hits,
 ): Shot[] | null {
-  let to = positionOf(shots, op.before);
-  if (to < 0 || shots.some(({ id }) => id === op.slot)) return null;
-  const reelEnd = frame(shots.at(-1)!.end);
-  const longest = Math.min(reelEnd + MAX_PHOTO_FRAMES, MAX_REEL_FRAMES);
-  const endings = [...hits].flatMap(([at, strong]) => (strong ? [at] : []));
-  const last = Math.max(0, ...endings.filter((at) => at <= MAX_REEL_FRAMES));
-  // Where the longer reel could end: the latest downbeat, or else the latest hit, but only if
-  // another file can still bring the reel to a downbeat. Some songs have none.
-  const ends = [...hits]
-    .filter(([at]) => at >= reelEnd + MIN_FRAMES && at <= longest)
-    .filter(
-      ([at, strong]) => !endings.length || strong || at + MIN_FRAMES <= last,
-    )
-    .sort(([a, x], [b, y]) => Number(y) - Number(x) || b - a)
-    .map(([at]) => [at]);
-  if (!ends.length) to = Math.min(to, shots.length - 1);
-  const rest = shots.slice(to, ends.length ? undefined : -1);
-  const { start, end } = shots[Math.min(to, shots.length - 1)]!;
-  const shot: Shot = {
+  if (shots.some(({ id }) => id === op.slot)) return null;
+  const shotAt = ({ start, end }: Shot): Shot => ({
     id: op.slot,
     media_id: op.media_id,
     start,
@@ -157,16 +152,53 @@ function insert(
     src_in: 0,
     src_out: 0,
     wanted: op.src_in,
-  };
-  const cuts = [...shots.slice(to).map((one) => frame(one.start)), reelEnd];
-  for (const more of ends.length ? ends : [[]]) {
-    const all = [...cuts, ...more];
-    const order = [shot, ...rest];
+  });
+
+  if (typeof op.out === "string") {
+    const at = positionOf(shots, op.out);
+    const others = shots.filter((_, n) => n !== at);
+    const to = op.before === op.out ? at : positionOf(others, op.before);
+    if (at < 0 || to < 0) return null;
+    const now = shotAt(shots[to]!);
+    const order = [...others.slice(0, to), now, ...others.slice(to)];
+    return rearrange(shots, order, at, to, lengths, hits);
+  }
+
+  const to = positionOf(shots, op.before);
+  if (to < 0) return null;
+  const place = shots[Math.min(to, shots.length - 1)]!;
+  const order = [shotAt(place), ...shots.slice(to)];
+  const cuts = shots.slice(to).map((one) => frame(one.start));
+  cuts.push(frame(shots.at(-1)!.end));
+  for (const end of endsAfter(shots, hits)) {
+    const all = [...cuts, end];
     const now = arrange(shots.slice(0, to), order, [], all, lengths, hits);
     if (now) return now;
   }
   return null;
 }
+
+/**
+ * Where the reel could end with one more shot, best first: the latest downbeat, or else the
+ * latest hit, but only if another file can still bring it to a downbeat. Some songs have none.
+ */
+function endsAfter(shots: Shot[], hits: Hits): number[] {
+  const reelEnd = frame(shots.at(-1)!.end);
+  const longest = Math.min(reelEnd + MAX_PHOTO_FRAMES, MAX_REEL_FRAMES);
+  const endings = [...hits].flatMap(([at, strong]) => (strong ? [at] : []));
+  const last = Math.max(0, ...endings.filter((at) => at <= MAX_REEL_FRAMES));
+  return [...hits]
+    .filter(([at]) => at >= reelEnd + MIN_FRAMES && at <= longest)
+    .filter(
+      ([at, strong]) => !endings.length || strong || at + MIN_FRAMES <= last,
+    )
+    .sort(([a, x], [b, y]) => Number(y) - Number(x) || b - a)
+    .map(([at]) => at);
+}
+
+/** Whether another file needs the place of a shot, because the reel can't get longer. */
+export const isFull = (shots: Shot[], hits: Hits) =>
+  !endsAfter(shots, hits).length;
 
 /** -1 if there is no such shot. */
 const positionOf = (shots: Shot[], before: string | null) =>
@@ -253,17 +285,20 @@ export const moveTo = (
   before: shots.filter((shot) => shot.id !== id)[position]?.id ?? null,
 });
 
-/** Puts a file at a position in the list, from 0. `id` is a new one for its shot. */
+/** Puts a file at a position in the list, from 0. `id` is a new one for its shot. In a full
+ * reel the shot `out` makes room. */
 export function insertAt(
   shots: Shot[],
   id: string,
   file: Picture,
   position: number,
+  out?: string,
 ): EditOp {
   const place = shots[Math.min(position, shots.length - 1)]!;
   const { src_in } = swap(shots, { ...place, id }, file);
   const before = shots[position]?.id ?? null;
-  return { op: "insert_slot", slot: id, media_id: file.id, src_in, before };
+  const op = { op: "insert_slot", slot: id, media_id: file.id } as const;
+  return { ...op, src_in, before, ...(out && { out }) };
 }
 
 function show(

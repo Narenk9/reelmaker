@@ -6,6 +6,7 @@ import {
   fillGaps,
   hitFrames,
   insertAt,
+  isFull,
   moveTo,
   othersFor,
   type Shot,
@@ -175,6 +176,7 @@ test("a file is put where it is dropped, with its middle", () => {
 });
 
 test("a file that filled a gap stays if it wouldn't fit after another is put in", () => {
+  const hits = hitFrames([...shared.hits, 17.5], shared.start);
   const clip = picture("clip", 0.6);
   const known = new Map([...lengths, ["clip", 0.6]]);
   const { ops: fills } = fillGaps(reel, [picture("p2", null, true), clip]);
@@ -184,4 +186,10 @@ test("a file that filled a gap stays if it wouldn't fit after another is put in"
     ...fills,
     op,
   ]);
+});
+
+test("a reel is full when it can't end on a later downbeat", () => {
+  expect(isFull(reel, hits)).toBe(true); // No hit comes after it.
+  expect(isFull(reel, hitFrames([17.5], 10, [17.5]))).toBe(false);
+  expect(isFull(reel, hitFrames([14, 17.5], 10, [14]))).toBe(true);
 });
