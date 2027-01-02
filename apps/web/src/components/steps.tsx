@@ -273,17 +273,26 @@ export function StepByStep({
             <p className="md:hidden">{notes[step]}</p>
             {step <= CUTS && (
               <p role="status">
-                {uploads > 0
-                  ? "Uploading. Please keep this page open."
-                  : saves > 0
-                    ? "Saving…"
-                    : unsaved
-                      ? "Your last change wasn't saved. Please make it again."
-                      : drafts.has(step)
-                        ? "Not saved yet."
-                        : changes.length
-                          ? `Saved. Not in your reel yet: ${listed(changes)}.`
-                          : "Everything is saved."}
+                {uploads > 0 ? (
+                  "Uploading. Please keep this page open."
+                ) : saves > 0 ? (
+                  "Saving…"
+                ) : unsaved ? (
+                  "Your last change couldn't be saved. Please try again."
+                ) : drafts.has(step) ? (
+                  "Not saved yet."
+                ) : changes.length ? (
+                  <>
+                    Saved. Not in your reel yet
+                    {/* A phone has no room for the list. The Check step has it. */}
+                    <span className="hidden md:inline">
+                      : {listed(changes)}
+                    </span>
+                    .
+                  </>
+                ) : (
+                  "Everything is saved."
+                )}
               </p>
             )}
           </div>

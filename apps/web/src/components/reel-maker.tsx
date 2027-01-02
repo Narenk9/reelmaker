@@ -267,7 +267,7 @@ export function FinishedReel({
   const { version, duration, start, song } = reel;
 
   return (
-    <div className="grid items-start gap-8 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
       <Player key={version} version={version} />
       <div className="flex flex-col gap-5">
         <h2>Your reel</h2>
