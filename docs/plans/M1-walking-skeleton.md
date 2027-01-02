@@ -107,7 +107,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Tests: skipped and failed files are listed by name with a reason, and only their owner can remove them; a new reel starts again from 0%
 - [x] "Make my reel" says how many files are still uploading or could not be used. `make_reel` leaves those out, and refuses only while files are being prepared
 - [ ] Try the whole journey at phone size: reloading restores progress, the reel plays, both videos save
-- [ ] Owner decides on [ADR-0032](../adr/0032-progress-by-asking.md): progress by asking every 3 seconds, instead of Realtime events
+- [x] Owner decides on [ADR-0032](../adr/0032-progress-by-asking.md): progress by asking every 3 seconds, instead of Realtime events
 - [x] Implement progress, the player, "Save video" for both exports, and the card with the song title and start time
 
 ### 10. Retention and deletion

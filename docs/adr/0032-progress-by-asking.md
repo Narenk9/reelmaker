@@ -1,7 +1,7 @@
 # ADR-0032: The page asks for progress every 3 seconds
-Status: Proposed (2027-01-02), waiting for the owner
+Status: Accepted (2027-01-02)
 
-Would replace "Progress events go to a `project_events` table → Supabase Realtime → UI" in ARCHITECTURE.md for M1. Realtime stays part of the stack in [ADR-0009](0009-stack.md).
+Replaces "Progress events go to a `project_events` table → Supabase Realtime → UI" in ARCHITECTURE.md for M1. Realtime stays part of the stack in [ADR-0009](0009-stack.md).
 
 ## Context
 Realtime needs the browser to talk to Supabase directly with the user's sign-in token. So far only our server does, and the token is in a cookie that scripts can't read. Preparing files and making a reel take seconds to minutes, so news that is 3 seconds old is good enough.
