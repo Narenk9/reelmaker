@@ -310,3 +310,20 @@ def test_a_file_is_put_into_the_reel(db: Db, storage: MemoryStorage) -> None:
     new = one(db, query)[1]
     assert [slot["media_id"] for slot in new["slots"][:2]] == [photo, first["media_id"]]
     assert new["duration"] >= edl["duration"]
+
+
+def test_the_reel_follows_the_order_of_the_files(db: Db, storage: MemoryStorage) -> None:
+    ids = [
+        str(id) for (id,) in db.execute("select id from file_order(%s) order by place", (PROJECT,))
+    ]
+    with as_user(db, OWNER):
+        db.execute("select place_file(%s, %s)", (ids[-1], ids[0]))
+    ask(db)
+    runner.drain(db, storage, "w1")
+    edl = one(db, "select v.edl from projects p join edit_versions v on v.id = current_version_id")[
+        0
+    ]
+    shown = list(dict.fromkeys(slot["media_id"] for slot in edl["slots"]))
+    order = [ids[-1], *ids[:-1]]
+    assert shown == [id for id in order if id in shown]
+    assert shown[0] == ids[-1]

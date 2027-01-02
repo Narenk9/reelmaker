@@ -8,10 +8,11 @@ import Uppy, {
   type UppyFile,
 } from "@uppy/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { addFiles, removeFile } from "@/app/projects/actions";
+import { addFiles, removeFile, sortByTime } from "@/app/projects/actions";
 import { useRefresh } from "@/components/auto-refresh";
 import { SourceLabel } from "@/components/icon";
 import { MediaGrid } from "@/components/media-grid";
+import { useSteps } from "@/components/steps";
 import { useLeaveWarning } from "@/components/use-leave-warning";
 import {
   canRemove,
@@ -82,16 +83,22 @@ export function Uploader({
   projectId,
   saved,
   pictures,
+  isSorted,
+  hasReel,
   children,
 }: {
   projectId: string;
   saved: Row[];
   /** The files that are ready. */
   pictures: Picture[];
+  /** Whether the user has put them in their own order. */
+  isSorted: boolean;
+  hasReel: boolean;
   /** Other ways to add files. */
   children?: ReactNode;
 }) {
   const refresh = useRefresh();
+  const { save } = useSteps();
   const [uppy] = useState(createUppy);
   const [rows, setRows] = useState(saved);
   const [lastSaved, setLastSaved] = useState(saved);
@@ -109,6 +116,14 @@ export function Uploader({
     busy ? "Your files are still uploading. Leave anyway?" : null,
   );
   const open = useRef(false); // Whether this screen is still showing.
+
+  function sort() {
+    if (!confirm("Put all files back in the order they were taken?")) return;
+    setFailed(false);
+    void save(sortByTime(projectId))
+      .catch(() => false)
+      .then((worked) => setFailed(!worked));
+  }
 
   const show = (id: string, state: string) =>
     setRows((all) =>
@@ -361,13 +376,25 @@ export function Uploader({
                   {name} {ofKind(pictures, name).length}
                 </button>
               ))}
-              <p className="text-soft md:ml-auto">
-                Untick anything you don&apos;t want in the reel.
-              </p>
+              {isSorted && (
+                <button className="link md:ml-auto" onClick={sort}>
+                  Sort by time
+                </button>
+              )}
             </div>
+            <p className="text-soft">
+              Hold a picture and drag it to another place. The reel follows this
+              order. Untick anything you don&apos;t want in it.
+              {hasReel &&
+                " This changes the next reel you make. To move shots in the reel you have, go to Your reel."}
+            </p>
             {/* On a wide screen only the pictures scroll, and the rest stays in sight. */}
             <div className="md:min-h-0 md:flex-1 md:overflow-y-auto md:rounded-2xl md:border-2 md:border-line md:p-3">
-              <MediaGrid pictures={ofKind(pictures, kind)} />
+              <MediaGrid
+                pictures={pictures}
+                kind={kind}
+                projectId={projectId}
+              />
             </div>
           </>
         ) : (

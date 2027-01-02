@@ -10,10 +10,6 @@ import {
   useDraggable,
   useDroppable,
   type DragEndEvent,
-  type Modifier,
-  TouchSensor,
-  useSensor,
-  useSensors,
 } from "@dnd-kit/core";
 import {
   rectSortingStrategy,
@@ -25,7 +21,6 @@ import {
 import {
   type CSSProperties,
   type ComponentProps,
-  type MouseEvent,
   type ReactNode,
   useEffect,
   useMemo,
@@ -36,11 +31,11 @@ import {
 import { createPortal } from "react-dom";
 import { editReel } from "@/app/projects/actions";
 import { Icon } from "@/components/icon";
-import { MediaGrid, picture, useLeaveOut } from "@/components/media-grid";
+import { MediaGrid, picture, useFiles } from "@/components/media-grid";
 import { useSteps } from "@/components/steps";
 import { useLeaveWarning } from "@/components/use-leave-warning";
 import { clock } from "@/lib/songs";
-import { HOLD_MS, HoldMouseSensor } from "@/lib/hold-mouse-sensor";
+import { insideGrid, useHold } from "@/components/dragging";
 import type { Picture } from "@/lib/files";
 import { type ReelHits, reelProblem } from "@/lib/reels";
 import {
@@ -63,22 +58,6 @@ import {
 import { CHECK } from "@/lib/steps";
 
 const inSeconds = (time: number) => `${time.toFixed(1)} s`;
-
-/** Otherwise a shot dragged past the edge makes the page longer, which then scrolls on. */
-const insideGrid: Modifier = ({
-  transform,
-  draggingNodeRect: shot,
-  containerNodeRect: grid,
-}) => {
-  if (!shot || !grid) return transform;
-  const within = (by: number, least: number, most: number) =>
-    Math.min(Math.max(by, least), most);
-  return {
-    ...transform,
-    x: within(transform.x, grid.left - shot.left, grid.right - shot.right),
-    y: within(transform.y, grid.top - shot.top, grid.bottom - shot.bottom),
-  };
-};
 
 const GAP = "gap";
 const GRID = "grid";
@@ -125,7 +104,7 @@ export function ShotEditor({
   making: boolean;
 }) {
   const { go, saving, setUnmade } = useSteps();
-  const { shown: files, toggle, failed: notSaved } = useLeaveOut(pictures);
+  const { shown: files, toggle, failed: notSaved } = useFiles(pictures);
   // Each is one change for the user, `about` one shot.
   const [edits, setEdits] = useState<{ about: string; ops: EditOp[] }[]>([]);
   // Left out here, and maybe never in the stored reel.
@@ -140,15 +119,7 @@ export function ShotEditor({
   const [coming, setComing] = useState<{ id: string; at: number | null }>();
   const [looking, setLooking] = useState<string | null>(null);
   const fileDialog = useRef<HTMLDialogElement>(null);
-  const sensors = useSensors(
-    useSensor(HoldMouseSensor, { activationConstraint: { distance: 8 } }),
-    // A finger holds first, because without that it scrolls.
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: HOLD_MS, tolerance: 8 },
-    }),
-  );
-  // Letting go of a card that was picked up is no click on it.
-  const pickedUp = useRef(false);
+  const { sensors, pickedUpRef, noClick } = useHold();
   const [asking, startAsking] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -280,18 +251,6 @@ export function ShotEditor({
       if (!code) go(CHECK);
     });
 
-  const noClick = {
-    onPointerDownCapture: () => {
-      pickedUp.current = false;
-    },
-    onClickCapture: (event: MouseEvent) => {
-      // A click with the keyboard has no `detail`.
-      if (!pickedUp.current || !event.detail) return;
-      event.preventDefault();
-      event.stopPropagation();
-    },
-  };
-
   return (
     <>
       <div>
@@ -352,7 +311,7 @@ export function ShotEditor({
         modifiers={coming ? [] : [insideGrid]}
         autoScroll={{ threshold: { x: 0, y: 0.2 } }}
         onDragStart={({ active }) => {
-          pickedUp.current = true;
+          pickedUpRef.current = true;
           setNoFit(false);
           const id = fileOf(active.id);
           if (id) setComing({ id, at: null });

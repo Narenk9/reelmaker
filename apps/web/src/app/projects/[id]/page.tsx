@@ -23,7 +23,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
-  const [project, media, audio, section, hits] = await Promise.all([
+  const [project, media, order, audio, section, hits] = await Promise.all([
     supabase
       .from("projects")
       .select(
@@ -35,12 +35,10 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     supabase
       .from("media_items")
       .select(
-        "id, filename, status, error, source, kind, seconds:duration_s, left_out, created_at",
+        "id, filename, status, error, source, kind, seconds:duration_s, left_out, created_at, place",
       )
-      .eq("project_id", id)
-      .order("captured_at", { nullsFirst: false }) // The order in the reel.
-      .order("filename")
-      .order("id"),
+      .eq("project_id", id),
+    supabase.rpc("file_order", { project: id }),
     supabase
       .from("audio_sources")
       .select(
@@ -52,7 +50,12 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     supabase.rpc("song_hits", { project: id }),
   ]);
   const error =
-    project.error ?? media.error ?? audio.error ?? section.error ?? hits.error;
+    project.error ??
+    media.error ??
+    order.error ??
+    audio.error ??
+    section.error ??
+    hits.error;
   if (error) throw new Error("Could not load the project", { cause: error });
   if (!project.data) notFound();
 
@@ -76,7 +79,17 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const taps = hits.data as (SongHits & { preview: string }) | null;
   const url = parts && (await signRead(parts.preview));
 
-  const files = media.data!;
+  const places = new Map(
+    (order.data as { id: string; place: number }[]).map((file) => [
+      file.id,
+      file.place,
+    ]),
+  );
+  // The order in the reel. A file may have come between the two questions.
+  const placeOf = ({ id }: { id: string }) => places.get(id) ?? Infinity;
+  const files = media.data!.toSorted((a, b) =>
+    placeOf(a) < placeOf(b) ? -1 : 1,
+  );
   const statuses = files.map((file) => file.status as string);
   const made = Date.parse(reel?.data?.made ?? "");
   const inReel = new Set(
@@ -145,6 +158,8 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
         <Uploader
           projectId={id}
           pictures={pictures}
+          isSorted={files.some((file) => file.place !== null)}
+          hasReel={!!version}
           saved={files.map(({ id, filename, status, error, source }) => ({
             id,
             name: filename,

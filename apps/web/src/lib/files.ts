@@ -26,6 +26,34 @@ export const ofKind = (pictures: Picture[], kind: Kind) =>
         : (kind === "Videos") === (seconds !== null)),
   );
 
+/**
+ * Which file comes after `id` once it is moved to the place of `over`, or null for the end.
+ * `shown` may be only some of `all`, and then the file stays next to what the user sees.
+ */
+export function movedBefore(
+  all: Picture[],
+  shown: Picture[],
+  id: string,
+  over: string,
+): string | null {
+  const at = (list: Picture[], one: string) =>
+    list.findIndex((file) => file.id === one);
+  if (at(shown, id) > at(shown, over)) return over;
+  const others = all.filter((file) => file.id !== id);
+  return others[at(others, over) + 1]?.id ?? null;
+}
+
+export function moveFile(
+  all: Picture[],
+  id: string,
+  before: string | null,
+): Picture[] {
+  const others = all.filter((file) => file.id !== id);
+  const at = others.findIndex((file) => file.id === before);
+  const file = all.find((one) => one.id === id)!;
+  return others.toSpliced(at < 0 ? others.length : at, 0, file);
+}
+
 // Why the worker could not use a file.
 const PROBLEMS: Record<string, string> = {
   duplicate: "Left out. It's the same as another file.",

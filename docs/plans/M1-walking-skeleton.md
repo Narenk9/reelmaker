@@ -141,6 +141,12 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Put files that came later between two shots, without losing changes (ADR-0037)
 - [ ] The owner tries it on the real trip
 
+### Slice 9g: Own order of the files
+**Files:** `supabase/migrations/20270102600000_file_order.sql`, `jobs/handlers/reel.py`, `apps/web/src/lib/files.ts`, `components/media-grid.tsx`
+- [x] Tests: another user can't move or see them; files that come later find their place; the reel follows the order
+- [x] Implement as in [ADR-0038](../adr/0038-own-order-of-files.md)
+- [ ] The owner tries it on the real trip
+
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`

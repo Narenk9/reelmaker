@@ -62,6 +62,28 @@ export async function leaveOut(media: string, out: boolean): Promise<boolean> {
   return true;
 }
 
+/** Moves a file to just before another one, or to the end. Returns whether that worked. */
+export async function placeFile(
+  project: string,
+  media: string,
+  before: string | null,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("place_file", { media, before });
+  if (error) console.error("Could not move the file", error);
+  revalidatePath(`/projects/${project}`);
+  return !error;
+}
+
+/** Puts all files back in the order they were taken. Returns whether that worked. */
+export async function sortByTime(project: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("sort_by_time", { project });
+  if (error) console.error("Could not sort the files", error);
+  revalidatePath(`/projects/${project}`);
+  return !error;
+}
+
 const SONG_PROBLEMS = ["rights_required", "bad_title", "empty", "too_big"];
 
 /** Registers the project's song, and returns a link to store it. */

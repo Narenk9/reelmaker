@@ -14,6 +14,7 @@ export default async function Projects() {
       .eq("owner_id", auth?.claims.sub ?? "")
       .neq("status", "deleted")
       .eq("media_items.status", "ingested")
+      .order("place", { referencedTable: "media_items" })
       .order("captured_at", { referencedTable: "media_items" })
       .limit(1, { referencedTable: "media_items" })
       .order("created_at", { ascending: false }),

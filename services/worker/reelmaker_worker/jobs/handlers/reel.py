@@ -80,10 +80,10 @@ def _cut(payload: dict[str, Any], conn: Connection[Any]) -> EDL:
         bpm=bpm, beats=beats, downbeats=downbeats, sections=sections, hits=hits, windows=windows
     )
     files = conn.execute(
-        "select id, kind, coalesce(duration_s, 0)::float from media_items"
-        " where project_id = %s and id = any(%s::uuid[])"
-        " order by captured_at nulls last, filename, id",
-        (payload["project_id"], payload["files"]),
+        "select m.id, m.kind, coalesce(m.duration_s, 0)::float from media_items m"
+        " join unnest(%s::uuid[]) with ordinality as f (id, place) on f.id = m.id"
+        " where m.project_id = %s order by f.place",
+        (payload["files"], payload["project_id"]),
     ).fetchall()
     moments = [Moment(media_id=str(id), kind=kind, src_out=length) for id, kind, length in files]
     window = Window(start_s=song["start_s"], end_s=song["end_s"])
