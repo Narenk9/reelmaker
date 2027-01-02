@@ -51,6 +51,7 @@ export function CheckAndMake({
   pictures,
   song,
   hasReel,
+  canEdit,
   edited,
 }: {
   projectId: string;
@@ -64,13 +65,15 @@ export function CheckAndMake({
   pictures: Picture[];
   song: Song | null;
   hasReel: boolean;
+  /** Not if the song was replaced since. */
+  canEdit: boolean;
   /** Whether the user changed single shots of the reel. */
   edited: boolean;
 }) {
   const { go, saving, unmade } = useSteps();
   const { ask, asking, failed } = useMake(projectId);
   const part = song?.status === "analyzed" && song.start !== null;
-  const late = hasReel ? pictures.filter((one) => one.isNew).length : 0;
+  const late = canEdit ? pictures.filter((one) => one.isNew).length : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -153,8 +156,8 @@ export function CheckAndMake({
                     You added {late} {late === 1 ? "file" : "files"} since your
                     reel.
                   </b>{" "}
-                  Put them where you want in <b>Your reel</b>. Everything else
-                  stays as it is.
+                  Put them where you want in <b>Your reel</b>. Your changes
+                  stay.
                 </p>
                 <button
                   className="btn-main min-h-16 px-12 text-xl"

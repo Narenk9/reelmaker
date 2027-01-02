@@ -135,9 +135,15 @@ function insert(
   if (to < 0 || shots.some(({ id }) => id === op.slot)) return null;
   const reelEnd = frame(shots.at(-1)!.end);
   const longest = Math.min(reelEnd + MAX_PHOTO_FRAMES, MAX_REEL_FRAMES);
-  // Where the longer reel could end: the latest downbeat, or else the latest hit.
+  const endings = [...hits].flatMap(([at, strong]) => (strong ? [at] : []));
+  const last = Math.max(0, ...endings.filter((at) => at <= MAX_REEL_FRAMES));
+  // Where the longer reel could end: the latest downbeat, or else the latest hit, but only if
+  // another file can still bring the reel to a downbeat. Some songs have none.
   const ends = [...hits]
     .filter(([at]) => at >= reelEnd + MIN_FRAMES && at <= longest)
+    .filter(
+      ([at, strong]) => !endings.length || strong || at + MIN_FRAMES <= last,
+    )
     .sort(([a, x], [b, y]) => Number(y) - Number(x) || b - a)
     .map(([at]) => [at]);
   if (!ends.length) to = Math.min(to, shots.length - 1);
@@ -416,7 +422,13 @@ export function withFills(
   if (op.op === "replace_slot") return [op];
   // Then those files can still be taken back to where they were.
   const keepsFiles = op.op === "move_slot" || op.op === "insert_slot";
-  if (keepsFiles && applyOp(unfilled, op, lengths, hits)) return [op];
+  let without = keepsFiles ? applyOp(unfilled, op, lengths, hits) : null;
+  // A file that filled a gap may not fit where its shot is now.
+  for (const fill of fills) {
+    if (without?.some(({ id }) => id === fill.slot))
+      without = applyOp(without, fill, lengths, hits);
+  }
+  if (without) return [op];
   const after = applyOp(shots, op, lengths, hits) ?? shots;
   const same = new Set(after.filter((shot) => shots.includes(shot)));
   const untouched = new Set([...same].map(({ id }) => id));

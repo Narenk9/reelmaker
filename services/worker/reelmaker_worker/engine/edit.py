@@ -127,9 +127,16 @@ def _insert(
         raise BadEdit("no such file, or the id is taken")
     to = _position(slots, op.before)
     reel_end = _frame(slots[-1].end)
-    longest = min(reel_end + MAX_SLOT, int(MAX_REEL_S * FPS))
-    # Where the longer reel could end: the latest downbeat, or else the latest hit.
-    ends = [hit for hit in allowed if reel_end + MIN_SLOT <= hit <= longest]
+    limit = int(MAX_REEL_S * FPS)
+    last_ending = max((hit for hit in endings if hit <= limit), default=0)
+    # Where the longer reel could end: the latest downbeat, or else the latest hit, but only if
+    # another file can still bring the reel to a downbeat. Some songs have none.
+    ends = [
+        hit
+        for hit in allowed
+        if reel_end + MIN_SLOT <= hit <= min(reel_end + MAX_SLOT, limit)
+        and (not endings or hit in endings or hit + MIN_SLOT <= last_ending)
+    ]
     ends.sort(key=lambda hit: (hit in endings, hit), reverse=True)
     rest = slots
     if not ends:

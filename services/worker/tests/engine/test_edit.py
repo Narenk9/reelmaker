@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from reelmaker_worker.domain.edit_ops import EditOps
 from reelmaker_worker.domain.edl import EDL, FPS, MusicRef, Slot
@@ -86,3 +87,10 @@ def test_any_changes_keep_the_rules(ops: list[dict[str, Any]]) -> None:
     for slot in edited.slots:
         assert round((slot.end - slot.start) * FPS) >= MIN_SLOT
         assert slot.src_out <= (SHARED["lengths"][slot.media_id] or 0) + 1e-4
+
+
+@pytest.mark.parametrize("slot", ["/tmp/x", "../x", "silent", "n1\n", "n1'", "n0", "s1", ""])
+def test_a_new_id_is_safe_in_a_file_name(slot: str) -> None:
+    op = {"op": "insert_slot", "slot": slot, "media_id": "p1", "src_in": 0, "before": None}
+    with pytest.raises(ValidationError):
+        EditOps.model_validate([op])

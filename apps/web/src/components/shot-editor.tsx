@@ -132,6 +132,7 @@ export function ShotEditor({
   const [open, setOpen] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [noFit, setNoFit] = useState(false);
+  const [droppedOut, setDroppedOut] = useState(false);
   // A file that is dragged in: which one, and where it would go.
   const [coming, setComing] = useState<{ id: string; at: number | null }>();
   const [looking, setLooking] = useState<string | null>(null);
@@ -201,16 +202,15 @@ export function ShotEditor({
     toggle(file);
   }
 
-  /** Returns whether there was room. */
-  function putIn(file: Picture, position: number): boolean {
+  function putIn(file: Picture, position: number) {
     const taken = [...slots, ...shots, ...mine].map(({ id }) => id);
     const numbers = taken.map((id) => Number(/^n(\d+)$/.exec(id)?.[1] ?? 0));
     const id = `n${Math.max(...numbers) + 1}`;
     const op = insertAt(shots, id, file, position);
-    const fits = !!applyOp(shots, op, lengths, frames);
-    if (fits) change(op, id);
-    else setNoFit(true);
-    return fits;
+    const after = applyOp(shots, op, lengths, frames);
+    if (!after) return setNoFit(true);
+    change(op, id);
+    setDroppedOut(after.length === shots.length);
   }
 
   /** Keeps a gap open where a file that is dragged in would go. */
@@ -240,6 +240,7 @@ export function ShotEditor({
   function change(op: EditOp, about: string) {
     setProblem(null);
     setNoFit(false);
+    setDroppedOut(false);
     const last = edits.at(-1)?.ops.at(-1);
     const earlier = edits.slice(0, -1);
     const base = apply(
@@ -301,6 +302,12 @@ export function ShotEditor({
           place, or a photo would show twice in a row.
         </p>
       )}
+      {droppedOut && (
+        <p role="status">
+          The reel can&apos;t get longer, so its last shot dropped out. Undo
+          brings it back.
+        </p>
+      )}
       {changes > 0 && !making && (
         <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-deep p-3 pl-5 text-white">
           <p role="status">
@@ -314,7 +321,10 @@ export function ShotEditor({
             {edits.length > 0 && (
               <button
                 className="min-h-11 px-3 font-bold underline"
-                onClick={() => setEdits(edits.slice(0, -1))}
+                onClick={() => {
+                  setDroppedOut(false);
+                  setEdits(edits.slice(0, -1));
+                }}
               >
                 Undo
               </button>

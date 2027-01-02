@@ -43,7 +43,8 @@ class InsertSlot(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     op: Literal["insert_slot"]
-    slot: str = Field(min_length=1, description="A new id")
+    # The worker uses it in file names, so nothing else is allowed.
+    slot: str = Field(pattern=r"^n[1-9][0-9]{0,5}$", description="A new id")
     media_id: str = Field(min_length=1)
     src_in: float = Field(ge=0, description="0 for photos")
     before: str | None = Field(description="The slot that comes after it, or null for the end")

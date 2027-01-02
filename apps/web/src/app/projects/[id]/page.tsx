@@ -27,7 +27,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     supabase
       .from("projects")
       .select(
-        "title, status, error, progress, import, version:current_version_id, known:reel_files",
+        "title, status, error, progress, import, version:current_version_id",
       )
       .eq("id", id)
       .neq("status", "deleted")
@@ -35,7 +35,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     supabase
       .from("media_items")
       .select(
-        "id, filename, status, error, source, kind, seconds:duration_s, left_out",
+        "id, filename, status, error, source, kind, seconds:duration_s, left_out, created_at",
       )
       .eq("project_id", id)
       .order("captured_at", { nullsFirst: false }) // The order in the reel.
@@ -62,7 +62,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
         supabase
           .from("edit_versions")
           .select(
-            "duration:edl->duration, start:edl->music->start_s, key:edl->music->>audio_key, slots:edl->slots, by:created_by",
+            "duration:edl->duration, start:edl->music->start_s, key:edl->music->>audio_key, slots:edl->slots, by:created_by, made:created_at",
           )
           .eq("id", version)
           .single(),
@@ -78,7 +78,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
 
   const files = media.data!;
   const statuses = files.map((file) => file.status as string);
-  const known = project.data.known as string[] | null;
+  const made = Date.parse(reel?.data?.made ?? "");
   const inReel = new Set(
     ((reel?.data?.slots ?? []) as unknown as Shot[]).map(
       (slot) => slot.media_id,
@@ -86,12 +86,12 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   );
   const pictures: Picture[] = files
     .filter((file) => file.status === "ingested")
-    .map(({ id, filename, kind, seconds, left_out }) => ({
+    .map(({ id, filename, kind, seconds, left_out, created_at }) => ({
       id,
       name: filename,
       seconds: kind === "video" ? Number(seconds) : null,
       leftOut: left_out,
-      isNew: !!known && !known.includes(id) && !inReel.has(id),
+      isNew: Date.parse(created_at ?? "") > made && !inReel.has(id),
     }));
   const chosen = pictures.filter((picture) => !picture.leftOut);
   const isPreparing = statuses.includes("uploaded");
@@ -197,6 +197,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
           pictures={chosen}
           song={song}
           hasReel={!!version}
+          canEdit={!!reelHits?.data}
           edited={reel?.data?.by === "user"}
         />
         {reel?.data ? (

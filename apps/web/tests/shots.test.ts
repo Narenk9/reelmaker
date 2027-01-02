@@ -173,3 +173,15 @@ test("a file is put where it is dropped, with its middle", () => {
   });
   expect(insertAt(reel, "n1", late, 5)).toMatchObject({ before: null });
 });
+
+test("a file that filled a gap stays if it wouldn't fit after another is put in", () => {
+  const clip = picture("clip", 0.6);
+  const known = new Map([...lengths, ["clip", 0.6]]);
+  const { ops: fills } = fillGaps(reel, [picture("p2", null, true), clip]);
+  const shown = applyOp(reel, fills[0]!, known, hits)!;
+  const op = insertAt(shown, "n1", picture("v1", 8), 0);
+  expect(withFills(shown, reel, op, fills, known, hits)).toEqual([
+    ...fills,
+    op,
+  ]);
+});

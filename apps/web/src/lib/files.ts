@@ -10,7 +10,7 @@ export type Picture = {
   /** How long a video is. Null for a photo. */
   seconds: number | null;
   leftOut: boolean;
-  /** Whether it came after the last reel was asked for. */
+  /** Whether it came after the last reel. */
   isNew?: boolean;
 };
 

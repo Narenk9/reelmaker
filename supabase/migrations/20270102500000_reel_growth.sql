@@ -8,7 +8,7 @@ language sql stable security definer set search_path = '' as $$
           filter (where h ->> 'kind' = 'downbeat'), '[]'))
       from jsonb_array_elements(m.energy) with ordinality as hits (h, n)
       where (h ->> 'time_s')::numeric between (v.edl #>> '{music,start_s}')::numeric
-        and (v.edl #>> '{music,start_s}')::numeric + 60)
+        and (v.edl #>> '{music,start_s}')::numeric + 60.05) -- The page rounds to frames, as the worker does.
     from public.edit_versions v
     join public.audio_sources a on a.project_id = v.project_id
       and a.audio_key = v.edl #>> '{music,audio_key}' and a.status = 'analyzed'
@@ -18,3 +18,7 @@ $$;
 revoke execute on function public.reel_beats(uuid) from public, anon;
 grant execute on function public.reel_beats(uuid) to authenticated;
 drop function public.reel_hits(uuid);
+
+-- To show which files came after the reel. Unknown for those that are there already.
+alter table public.media_items add column created_at timestamptz;
+alter table public.media_items alter column created_at set default now();
