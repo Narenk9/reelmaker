@@ -8,7 +8,7 @@ from collections.abc import Collection, Mapping
 from itertools import pairwise
 from math import floor
 
-from reelmaker_worker.domain.edit_ops import EditOps, ReplaceSlot, ResizeSlot
+from reelmaker_worker.domain.edit_ops import EditOps, MoveSlot, ReplaceSlot, ResizeSlot
 from reelmaker_worker.domain.edl import EDL, FPS, ROUNDING_S, Slot
 from reelmaker_worker.engine.simple_cut import MAX_SLOT, MIN_SLOT
 
@@ -29,6 +29,8 @@ def apply_edits(
             raise BadEdit(f"no slot {op.slot}")
         if isinstance(op, ReplaceSlot):
             slots[at] = _replace(slots[at], op, lengths)
+        elif isinstance(op, MoveSlot):
+            slots = _move(slots, at, op, lengths, allowed)
         else:
             slots = _resize(slots, at, op, lengths, allowed)
         if any(a.media_id == b.media_id and not a.src_out for a, b in pairwise(slots)):
@@ -65,6 +67,66 @@ def _resize(
     return [*slots[:at], *changed, *rest[1:]]
 
 
+def _move(
+    slots: list[Slot],
+    at: int,
+    op: MoveSlot,
+    lengths: Mapping[str, float | None],
+    allowed: set[int],
+) -> list[Slot]:
+    """The cuts stay where they are, so that the reel keeps its rhythm, and only the pictures
+    move. If one wouldn't fit, or a place is longer than usual because the user made it so, each
+    shot takes its length along, and the cuts go to the nearest hits."""
+    others = [*slots[:at], *slots[at + 1 :]]
+    to = next((n for n, s in enumerate(others) if s.id == op.before), None)
+    if op.before is None:
+        to = len(others)
+    if to is None or to == at:
+        raise BadEdit("no other place")
+    first, last = min(at, to), max(at, to) + 1
+    order = [*others[:to], slots[at], *others[to:]][first:last]
+    cuts = [_frame(slots[first].start), *(_frame(s.end) for s in slots[first:last])]
+
+    def fill(cuts: list[int]) -> list[Slot]:
+        return [
+            _show(slot, a, b, slot.media_id, slot.src_in, lengths)
+            for slot, (a, b) in zip(order, pairwise(cuts), strict=True)
+        ]
+
+    if all(b - a <= MAX_SLOT for a, b in pairwise(cuts)):
+        try:
+            return [*slots[:first], *fill(cuts), *slots[last:]]
+        except BadEdit:
+            pass
+    points = sorted(allowed | {_frame(s.end) for s in slots})
+    moved, target = [cuts[0]], cuts[0]
+    for n, slot in enumerate(order[:-1], 1):
+        target += _frame(slot.end) - _frame(slot.start)
+        room = range(
+            moved[-1] + MIN_SLOT,
+            min(
+                moved[-1] + _longest(slot, lengths),
+                cuts[-1] - MIN_SLOT * (len(order) - n),
+            )
+            + 1,
+        )
+        near = [point for point in points if point in room]
+        if not near:
+            raise BadEdit("no hit to cut on")
+        moved.append(min(near, key=lambda point: abs(point - target)))
+    return [*slots[:first], *fill([*moved, cuts[-1]]), *slots[last:]]
+
+
+def _longest(slot: Slot, lengths: Mapping[str, float | None]) -> int:
+    """How many frames a slot could show of its own file."""
+    length = lengths.get(slot.media_id)
+    if length is None:
+        # A photo that was longer already may stay so.
+        before = 0 if slot.src_out else _frame(slot.end) - _frame(slot.start)
+        return max(MAX_SLOT, before)
+    return floor((length + ROUNDING_S) * FPS)
+
+
 def _show(
     slot: Slot,
     start: int,
@@ -79,9 +141,7 @@ def _show(
         raise BadEdit("too short to see")
     src_out = 0.0
     if length is None:
-        # A photo that was longer already may stay so.
-        before = 0 if slot.src_out else _frame(slot.end) - _frame(slot.start)
-        if frames > max(MAX_SLOT, before):
+        if frames > _longest(slot.model_copy(update={"media_id": media_id}), lengths):
             raise BadEdit("too long for a photo")
         src_in = 0.0
     else:

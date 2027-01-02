@@ -6,7 +6,7 @@
  * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
  * via the `definition` "EditOps".
  */
-export type EditOps = (ReplaceSlot | ResizeSlot)[];
+export type EditOps = (ReplaceSlot | ResizeSlot | MoveSlot)[];
 
 export interface ReelmakerSchemas {
   [k: string]: unknown;
@@ -99,5 +99,19 @@ export interface ResizeSlot {
    */
   end: number;
   op: "resize_slot";
+  slot: string;
+}
+/**
+ * Shows a shot earlier or later in the reel. Those in between make room.
+ *
+ * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
+ * via the `definition` "MoveSlot".
+ */
+export interface MoveSlot {
+  /**
+   * The slot that comes after it, or null for the end
+   */
+  before: string | null;
+  op: "move_slot";
   slot: string;
 }

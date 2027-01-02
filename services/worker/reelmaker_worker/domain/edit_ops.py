@@ -26,5 +26,18 @@ class ResizeSlot(BaseModel):
     end: float = Field(gt=0, description="On a hit, in seconds in the reel")
 
 
-class EditOps(RootModel[list[Annotated[ReplaceSlot | ResizeSlot, Field(discriminator="op")]]]):
+class MoveSlot(BaseModel):
+    """Shows a shot earlier or later in the reel. Those in between make room."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    op: Literal["move_slot"]
+    slot: str = Field(min_length=1)
+    before: str | None = Field(description="The slot that comes after it, or null for the end")
+
+
+EditOp = Annotated[ReplaceSlot | ResizeSlot | MoveSlot, Field(discriminator="op")]
+
+
+class EditOps(RootModel[list[EditOp]]):
     """In the order the user made them."""

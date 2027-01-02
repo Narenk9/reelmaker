@@ -39,6 +39,11 @@ export function applyOp(
     return now && check([...before, now, ...shots.slice(at + 1)]);
   }
 
+  if (op.op === "move_slot") {
+    const after = move(shots, at, op.before, lengths, hits);
+    return after && check(after);
+  }
+
   const cut = frame(op.end);
   const reelEnd = frame(shots.at(-1)!.end);
   const allowed = hits.has(cut) || shots.some(({ end }) => frame(end) === cut);
@@ -69,6 +74,88 @@ const longestPhoto = (shot: Shot) =>
   shot.src_out
     ? MAX_PHOTO_FRAMES
     : Math.max(MAX_PHOTO_FRAMES, frame(shot.end) - frame(shot.start));
+
+/**
+ * The cuts stay where they are, so that the reel keeps its rhythm, and only the pictures move.
+ * If one wouldn't fit, or a place is longer than usual because the user made it so, each shot
+ * takes its length along, and the cuts go to the nearest hits.
+ */
+function move(
+  shots: Shot[],
+  at: number,
+  before: string | null,
+  lengths: Lengths,
+  hits: Set<number>,
+): Shot[] | null {
+  const others = shots.filter((_, n) => n !== at);
+  const to =
+    before === null
+      ? others.length
+      : others.findIndex(({ id }) => id === before);
+  if (to < 0 || to === at) return null;
+  const [first, last] = [Math.min(at, to), Math.max(at, to) + 1];
+  const order = [...others.slice(0, to), shots[at]!, ...others.slice(to)].slice(
+    first,
+    last,
+  );
+  const places = shots.slice(first, last);
+  const cuts = [
+    frame(places[0]!.start),
+    ...places.map(({ end }) => frame(end)),
+  ];
+  const fill = (at: number[]) => {
+    const moved = order.map((shot, n) =>
+      show(shot, at[n]!, at[n + 1]!, shot.media_id, shot.src_in, lengths),
+    );
+    return moved.every((shot) => shot !== null)
+      ? [...shots.slice(0, first), ...moved, ...shots.slice(last)]
+      : null;
+  };
+
+  const usual = places.every(
+    ({ start, end }) => frame(end) - frame(start) <= MAX_PHOTO_FRAMES,
+  );
+  const same = usual && fill(cuts);
+  if (same) return same;
+  const points = [...new Set([...hits, ...shots.map(({ end }) => frame(end))])];
+  points.sort((a, b) => a - b);
+  const moved = [cuts[0]!];
+  let target = cuts[0]!;
+  for (const [n, shot] of order.slice(0, -1).entries()) {
+    target += frame(shot.end) - frame(shot.start);
+    const from = moved.at(-1)!;
+    const length = lengths.get(shot.media_id);
+    const longest =
+      length === null || length === undefined
+        ? longestPhoto(shot)
+        : Math.floor((length + 1e-4) * FPS);
+    const latest = Math.min(
+      from + longest,
+      cuts.at(-1)! - MIN_FRAMES * (order.length - 1 - n),
+    );
+    const near = points.filter(
+      (point) => point >= from + MIN_FRAMES && point <= latest,
+    );
+    if (!near.length) return null;
+    moved.push(
+      near.reduce((best, point) =>
+        Math.abs(point - target) < Math.abs(best - target) ? point : best,
+      ),
+    );
+  }
+  return fill([...moved, cuts.at(-1)!]);
+}
+
+/** Moves a shot to a position in the list, from 0. */
+export const moveTo = (
+  shots: Shot[],
+  id: string,
+  position: number,
+): EditOp => ({
+  op: "move_slot",
+  slot: id,
+  before: shots.filter((shot) => shot.id !== id)[position]?.id ?? null,
+});
 
 function show(
   shot: Shot,

@@ -91,6 +91,7 @@
       "items": {
         "discriminator": {
           "mapping": {
+            "move_slot": "#/$defs/MoveSlot",
             "replace_slot": "#/$defs/ReplaceSlot",
             "resize_slot": "#/$defs/ResizeSlot"
           },
@@ -102,11 +103,49 @@
           },
           {
             "$ref": "#/$defs/ResizeSlot"
+          },
+          {
+            "$ref": "#/$defs/MoveSlot"
           }
         ]
       },
       "title": "EditOps",
       "type": "array"
+    },
+    "MoveSlot": {
+      "additionalProperties": false,
+      "description": "Shows a shot earlier or later in the reel. Those in between make room.",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The slot that comes after it, or null for the end",
+          "title": "Before"
+        },
+        "op": {
+          "const": "move_slot",
+          "title": "Op",
+          "type": "string"
+        },
+        "slot": {
+          "minLength": 1,
+          "title": "Slot",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "slot",
+        "before"
+      ],
+      "title": "MoveSlot",
+      "type": "object"
     },
     "MusicRef": {
       "additionalProperties": false,

@@ -5,6 +5,7 @@ import {
   type EditOp,
   fillGaps,
   hitFrames,
+  moveTo,
   othersFor,
   type Shot,
   stretch,
@@ -26,7 +27,9 @@ const shared = JSON.parse(
   cases: {
     name: string;
     ops: EditOp[];
-    changed: Record<string, Row | null> | null;
+    changed?: Record<string, Row | null> | null;
+    result?: Row[];
+    lengths?: Record<string, number>;
   }[];
 };
 const shot = ([id, media_id, start, end, src_in, src_out]: Row): Shot => ({
@@ -38,9 +41,11 @@ const hits = hitFrames(shared.hits, shared.start);
 
 test.each(shared.cases)(
   "the preview is what the worker makes: $name",
-  ({ ops, changed }) => {
+  ({ ops, changed, result, lengths: other }) => {
+    const known = new Map([...lengths, ...Object.entries(other ?? {})]);
     let shots: Shot[] | null = reel;
-    for (const op of ops) shots = shots && applyOp(shots, op, lengths, hits);
+    for (const op of ops) shots = shots && applyOp(shots, op, known, hits);
+    if (result) return expect(shots).toEqual(result.map(shot));
     const rows = shared.slots.map((row) =>
       changed && row[0] in changed ? changed[row[0]] : row,
     );
@@ -127,4 +132,15 @@ test("swapping doesn't repeat what is shown already", () => {
   expect(swap(reel, reel[1]!, picture("v1", 8))).toMatchObject({
     src_in: 3.25,
   });
+});
+
+test("a shot is dropped at a position", () => {
+  const order = (id: string, position: number) =>
+    applyOp(reel, moveTo(reel, id, position), lengths, hits)
+      ?.map((one) => one.id)
+      .join(" ");
+  expect(order("s4", 0)).toBe("s4 s1 s2 s3 s5");
+  expect(order("s1", 2)).toBe("s2 s3 s1 s4 s5");
+  expect(order("s2", 4)).toBe("s1 s3 s4 s5 s2");
+  expect(order("s3", 2)).toBeUndefined();
 });

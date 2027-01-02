@@ -1,7 +1,22 @@
 "use client";
 
 import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  rectSortingStrategy,
+  SortableContext,
+  useSortable,
+} from "@dnd-kit/sortable";
+import {
   type CSSProperties,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -21,6 +36,7 @@ import {
   fillGaps,
   hitFrames,
   lengthsOf,
+  moveTo,
   othersFor,
   seconds,
   type Shot,
@@ -59,6 +75,14 @@ export function ShotEditor({
   const [tookOut, setTookOut] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [noFit, setNoFit] = useState(false);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    // A finger holds first, because without that it scrolls.
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 8 },
+    }),
+  );
   const [asking, startAsking] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -72,7 +96,7 @@ export function ShotEditor({
   const shots = apply(mine, fills);
 
   const byId = new Map(files.map((file) => [file.id, file]));
-  const before = new Map(slots.map((slot) => [slot.id, slot]));
+  const touched = new Set([...ops, ...fills].map(({ slot }) => slot));
   const known = new Set([...slots.map((slot) => slot.media_id), ...tookOut]);
   const gone = files.filter((file) => file.leftOut && known.has(file.id));
   const changes = edits.length + fills.length + missing;
@@ -95,8 +119,17 @@ export function ShotEditor({
     toggle(file);
   }
 
+  function drop({ active, over }: DragEndEvent) {
+    if (!over || over.id === active.id) return;
+    const position = shots.findIndex(({ id }) => id === over.id);
+    const op = moveTo(shots, String(active.id), position);
+    if (applyOp(shots, op, lengths, frames)) change(op);
+    else setNoFit(true);
+  }
+
   function change(op: EditOp) {
     setProblem(null);
+    setNoFit(false);
     const last = edits.at(-1)?.at(-1);
     // Sliding along a video counts as one change.
     const again =
@@ -124,14 +157,20 @@ export function ShotEditor({
       <div>
         <h3 className="text-xl font-bold">Shots in this reel</h3>
         <p className="text-soft">
-          Click a shot to change it, or untick it to leave it out. The others
-          stay.
+          Drag a shot to another place. Click it to change it, or untick it to
+          leave it out.
         </p>
       </div>
       {notSaved && (
         <p role="alert">We couldn&apos;t save that. Please try again.</p>
       )}
       {problem && <p role="alert">{reelProblem(problem)}</p>}
+      {noFit && (
+        <p role="alert">
+          That place doesn&apos;t work. A video would be too short for its new
+          place, or a photo would show twice in a row.
+        </p>
+      )}
       {changes > 0 && !making && (
         <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-deep p-3 pl-5 text-white">
           <p role="status">
@@ -166,61 +205,66 @@ export function ShotEditor({
           </div>
         </div>
       )}
-      <ol
-        inert={making}
-        className={`grid grid-cols-3 gap-1 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-1.5 ${making ? "opacity-50" : ""}`}
+      <DndContext
+        id="shots"
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={() => setNoFit(false)}
+        onDragEnd={drop}
       >
-        {shots.map((one, n) => {
-          const used = byId.get(one.media_id);
-          const old = before.get(one.id);
-          const isNew =
-            JSON.stringify({ ...one }) !== JSON.stringify({ ...old });
-          return (
-            <li
-              key={one.id}
-              className={`relative aspect-square overflow-hidden rounded-lg bg-tint ${isNew ? "ring-3 ring-main" : ""}`}
-            >
-              <button
-                aria-label={`Change shot ${n + 1}`}
-                className="size-full -outline-offset-3"
-                onClick={() => {
-                  setOpen(one.id);
-                  dialog.current!.showModal();
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
-                <img
-                  src={picture(one.media_id, "small")}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className={`size-full object-cover ${used?.leftOut ? "opacity-25 grayscale" : ""}`}
-                />
-              </button>
-              <span className="pointer-events-none absolute right-1.5 bottom-1 rounded bg-black/60 px-1 text-xs font-bold text-white">
-                {inSeconds(seconds(one))}
-              </span>
-              {used && (
-                <button
-                  role="checkbox"
-                  aria-checked={!used.leftOut}
-                  aria-label={`Keep shot ${n + 1}`}
-                  onClick={() => leave(used)}
-                  className="absolute top-0 left-0 grid size-11 place-items-center -outline-offset-3"
-                >
-                  <span
-                    className={`grid size-6 place-items-center rounded-full border-2 border-white text-white shadow ${used.leftOut ? "bg-black/40" : "bg-main"}`}
+        <SortableContext items={shots} strategy={rectSortingStrategy}>
+          <ol
+            inert={making}
+            className={`grid grid-cols-3 gap-1 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-1.5 ${making ? "opacity-50" : ""}`}
+          >
+            {shots.map((one, n) => {
+              const used = byId.get(one.media_id);
+              return (
+                <Movable key={one.id} id={one.id} changed={touched.has(one.id)}>
+                  <button
+                    aria-label={`Change shot ${n + 1}`}
+                    className="size-full -outline-offset-3"
+                    onClick={() => {
+                      setOpen(one.id);
+                      dialog.current!.showModal();
+                    }}
                   >
-                    {!used.leftOut && (
-                      <Icon name="check" className="size-3.5" />
-                    )}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
+                    <img
+                      src={picture(one.media_id, "small")}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      className={`size-full object-cover ${used?.leftOut ? "opacity-25 grayscale" : ""}`}
+                    />
+                  </button>
+                  <span className="pointer-events-none absolute right-1.5 bottom-1 rounded bg-black/60 px-1 text-xs font-bold text-white">
+                    {inSeconds(seconds(one))}
                   </span>
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                  {used && (
+                    <button
+                      role="checkbox"
+                      aria-checked={!used.leftOut}
+                      aria-label={`Keep shot ${n + 1}`}
+                      onClick={() => leave(used)}
+                      className="absolute top-0 left-0 grid size-11 place-items-center -outline-offset-3"
+                    >
+                      <span
+                        className={`grid size-6 place-items-center rounded-full border-2 border-white text-white shadow ${used.leftOut ? "bg-black/40" : "bg-main"}`}
+                      >
+                        {!used.leftOut && (
+                          <Icon name="check" className="size-3.5" />
+                        )}
+                      </span>
+                    </button>
+                  )}
+                </Movable>
+              );
+            })}
+          </ol>
+        </SortableContext>
+      </DndContext>
       {gone.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-xl font-bold">Left out</h3>
@@ -246,6 +290,10 @@ export function ShotEditor({
               stretch(shots, shot.id, longer, lengths, frames)
             }
             onChange={change}
+            moved={(position) => {
+              const op = moveTo(shots, shot.id, position);
+              return applyOp(shots, op, lengths, frames) && op;
+            }}
             onLeaveOut={() => {
               leave(file);
               dialog.current!.close();
@@ -258,6 +306,35 @@ export function ShotEditor({
   );
 }
 
+/** A place in the grid. While one is dragged, the others make room. */
+function Movable({
+  id,
+  changed,
+  children,
+}: {
+  id: string;
+  changed: boolean;
+  children: ReactNode;
+}) {
+  const { listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id });
+  return (
+    <li
+      ref={setNodeRef}
+      {...listeners}
+      style={{
+        transform: transform
+          ? `translate(${transform.x}px, ${transform.y}px) scale(${isDragging ? 1.06 : 1})`
+          : undefined,
+        transition,
+      }}
+      className={`relative aspect-square cursor-grab touch-manipulation overflow-hidden rounded-lg bg-tint select-none [-webkit-touch-callout:none] ${changed ? "ring-3 ring-main" : ""} ${isDragging ? "z-20 cursor-grabbing shadow-2xl" : ""}`}
+    >
+      {children}
+    </li>
+  );
+}
+
 function OneShot({
   shot,
   number,
@@ -265,6 +342,7 @@ function OneShot({
   files,
   shots,
   stretched,
+  moved,
   onChange,
   onLeaveOut,
   onClose,
@@ -275,6 +353,8 @@ function OneShot({
   files: Picture[];
   shots: Shot[];
   stretched: (longer: boolean) => ReturnType<typeof stretch>;
+  /** The change that puts it at a position, or null if it can't be there. */
+  moved: (position: number) => EditOp | null;
   onChange: (op: EditOp) => void;
   onLeaveOut: () => void;
   onClose: () => void;
@@ -292,7 +372,9 @@ function OneShot({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-xl font-bold">
-          {swapping ? "Choose what to show instead" : `Shot ${number}`}
+          {swapping
+            ? "Choose what to show instead"
+            : `Shot ${number} of ${shots.length}`}
         </h3>
         <button
           aria-label="Close"
@@ -424,6 +506,34 @@ function OneShot({
                       ? `Longer takes the place of ${lost === 1 ? "the next shot" : `the next ${lost} shots`}.`
                       : "It changes to the beat. The shot next to it makes room."}
               </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <p className="font-bold">Place in the reel</p>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["First", 0],
+                    ["Earlier", number - 2],
+                    ["Later", number],
+                    ["Last", shots.length - 1],
+                  ] as const
+                ).map(([name, position]) => {
+                  const op =
+                    position >= 0 && position < shots.length
+                      ? moved(position)
+                      : null;
+                  return (
+                    <button
+                      key={name}
+                      className="chip disabled:opacity-40 disabled:hover:border-line"
+                      disabled={!op}
+                      onClick={() => onChange(op!)}
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div className="mt-auto flex flex-wrap gap-3">
               <button
