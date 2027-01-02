@@ -210,3 +210,25 @@ def test_a_file_deleted_meanwhile_is_ignored(
     runner.drain(db, storage, "w1")
     assert db.execute("select status from jobs").fetchone() == ("succeeded",)
     assert storage.writes == 0
+
+
+def test_a_project_never_holds_more_than_its_limit(
+    db: Db, storage: MemoryStorage, tmp_path: Path
+) -> None:
+    shot = upload(db, storage, photo(tmp_path / "a.jpg"))
+    db.execute(
+        "insert into media_items (project_id, source, kind, filename, bytes, status)"
+        " values (%s, 'photos', 'video', 'big.mp4', %s, 'ingested')",
+        (PROJECT, 4 * 1024**3),
+    )
+    runner.drain(db, storage, "w1")
+    assert item(db, shot, "status, error") == ("skipped", "too_big")
+
+
+def test_the_time_from_google_is_kept(db: Db, storage: MemoryStorage, tmp_path: Path) -> None:
+    clip = upload(db, storage, video(tmp_path / "a.mov"))
+    taken = datetime(2026, 12, 24, 10, tzinfo=UTC)
+    db.execute("update media_items set captured_at = %s where id = %s", (taken, clip))
+    runner.drain(db, storage, "w1")
+    (found,) = item(db, clip, "captured_at")
+    assert found is not None

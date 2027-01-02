@@ -7,11 +7,24 @@ import Uppy, {
   type UppyEventMap,
   type UppyFile,
 } from "@uppy/core";
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { addFiles, removeFile } from "@/app/projects/actions";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { addFiles, removeFile, sortByTime } from "@/app/projects/actions";
 import { useRefresh } from "@/components/auto-refresh";
-import { canRemove, filesSummary, mergeRows, type Row } from "@/lib/files";
+import { SourceLabel } from "@/components/icon";
+import { MediaGrid } from "@/components/media-grid";
+import { useSteps } from "@/components/steps";
+import { useLeaveWarning } from "@/components/use-leave-warning";
+import {
+  canRemove,
+  type Kind,
+  KINDS,
+  mergeRows,
+  ofKind,
+  type Picture,
+  READY,
+  type Row,
+  waitingFor,
+} from "@/lib/files";
 import { PART_BYTES } from "@/lib/storage/parts";
 import {
   ACCEPT,
@@ -69,11 +82,23 @@ function createUppy() {
 export function Uploader({
   projectId,
   saved,
+  pictures,
+  isSorted,
+  hasReel,
+  children,
 }: {
   projectId: string;
   saved: Row[];
+  /** The files that are ready. */
+  pictures: Picture[];
+  /** Whether the user has put them in their own order. */
+  isSorted: boolean;
+  hasReel: boolean;
+  /** Other ways to add files. */
+  children?: ReactNode;
 }) {
   const refresh = useRefresh();
+  const { save } = useSteps();
   const [uppy] = useState(createUppy);
   const [rows, setRows] = useState(saved);
   const [lastSaved, setLastSaved] = useState(saved);
@@ -86,7 +111,19 @@ export function Uploader({
   );
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [kind, setKind] = useState<Kind>("All");
+  useLeaveWarning(
+    busy ? "Your files are still uploading. Leave anyway?" : null,
+  );
   const open = useRef(false); // Whether this screen is still showing.
+
+  function sort() {
+    if (!confirm("Put all files back in the order they were taken?")) return;
+    setFailed(false);
+    void save(sortByTime(projectId))
+      .catch(() => false)
+      .then((worked) => setFailed(!worked));
+  }
 
   const show = (id: string, state: string) =>
     setRows((all) =>
@@ -172,9 +209,6 @@ export function Uploader({
       keepScreenOn();
       for (const file of uppy.getFiles()) retry(file.id);
     }
-    function warn(event: BeforeUnloadEvent) {
-      if (uppy.getFiles().length > 0) event.preventDefault();
-    }
 
     uppy.on("upload", keepScreenOn);
     uppy.on("upload-progress", onProgress);
@@ -184,7 +218,6 @@ export function Uploader({
     uppy.on("file-removed", onRemoved);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
-    window.addEventListener("beforeunload", warn);
     return () => {
       // Leaving the page inside the app. Without this screen nobody would finish the files.
       open.current = false;
@@ -198,7 +231,6 @@ export function Uploader({
       uppy.off("file-removed", onRemoved);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
-      window.removeEventListener("beforeunload", warn);
     };
   }, [uppy, refresh]);
 
@@ -274,61 +306,105 @@ export function Uploader({
     if (file) uppy.removeFile(file.id);
   }
 
+  const unready = rows.filter((row) => row.state !== READY);
+  const waiting = waitingFor(rows);
   return (
-    <section className="flex flex-col gap-4">
-      <Link
-        className="underline"
-        href="/projects"
-        onNavigate={(event) => {
-          if (
-            busy &&
-            !confirm("Your files are still uploading. Leave anyway?")
-          ) {
-            event.preventDefault();
-          }
-        }}
-      >
-        Your reels
-      </Link>
-      <label className="cursor-pointer rounded-lg bg-black p-3 text-center font-medium text-white focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-600">
-        Choose photos and videos
-        <input
-          className="sr-only"
-          type="file"
-          multiple
-          accept={ACCEPT}
-          onChange={(event) => {
-            const { files } = event.target;
-            if (files?.length) void choose(files);
-            event.target.value = ""; // So the same file can be chosen again.
-          }}
-        />
-      </label>
-      {busy && (
-        <p>
-          Keep this page open while your files upload. If you leave, the upload
-          pauses and continues when you come back.
-        </p>
-      )}
-      {failed && <p role="alert">Something went wrong. Please try again.</p>}
-      {refused.length > 0 && (
-        <ul role="alert" className="flex flex-col gap-1">
-          {refused.map(({ name, problem }, i) => (
-            <li key={i} className="break-words">
-              <b>{name}</b>: {problem}
-            </li>
-          ))}
-        </ul>
-      )}
-      {rows.length > 0 && <p role="status">{filesSummary(rows)}</p>}
-      <FileList rows={rows.filter(canRemove)} onRemove={remove} />
-      {rows.some((row) => !canRemove(row)) && (
-        <details>
-          <summary className="cursor-pointer underline">Show files</summary>
-          <FileList rows={rows.filter((row) => !canRemove(row))} />
-        </details>
-      )}
-    </section>
+    <div className="flex flex-col gap-4 md:h-full">
+      <h2 className="md:sr-only">Photos and videos</h2>
+      <div className="grid items-start gap-3 md:grid-cols-3">
+        <label className="tile focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-blue-600">
+          <SourceLabel
+            icon="device"
+            title="This device"
+            text="Choose photos and videos"
+          />
+          <input
+            className="sr-only"
+            type="file"
+            multiple
+            accept={ACCEPT}
+            onChange={(event) => {
+              const { files } = event.target;
+              if (files?.length) void choose(files);
+              event.target.value = ""; // So the same file can be chosen again.
+            }}
+          />
+        </label>
+        {children}
+      </div>
+      <div className="flex flex-col gap-3 empty:hidden">
+        {busy && (
+          <p className="card">
+            Keep this page open while your files upload. If you leave, the
+            upload pauses and continues when you come back.
+          </p>
+        )}
+        {failed && <p role="alert">Something went wrong. Please try again.</p>}
+        {refused.length > 0 && (
+          <ul role="alert" className="flex flex-col gap-1">
+            {refused.map(({ name, problem }, i) => (
+              <li key={i} className="break-words">
+                <b>{name}</b>: {problem}
+              </li>
+            ))}
+          </ul>
+        )}
+        {waiting && (
+          <p role="status" className="font-semibold">
+            {waiting}
+          </p>
+        )}
+        <FileList rows={unready.filter(canRemove)} onRemove={remove} />
+        {unready.some((row) => !canRemove(row)) && (
+          <details>
+            <summary className="link">Show files</summary>
+            <FileList rows={unready.filter((row) => !canRemove(row))} />
+          </details>
+        )}
+      </div>
+      <div className="flex flex-col gap-3 md:min-h-72 md:flex-1">
+        {pictures.length > 0 ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {KINDS.map((name) => (
+                <button
+                  key={name}
+                  aria-pressed={name === kind}
+                  className="chip"
+                  onClick={() => setKind(name)}
+                >
+                  {name} {ofKind(pictures, name).length}
+                </button>
+              ))}
+              {isSorted && (
+                <button className="link md:ml-auto" onClick={sort}>
+                  Sort by time
+                </button>
+              )}
+            </div>
+            <p className="text-soft">
+              Hold a picture and drag it to another place. The reel follows this
+              order. Click a video to trim it. Untick anything you don&apos;t
+              want in it.
+              {hasReel &&
+                " This changes the next reel you make. To move shots in the reel you have, go to Your reel."}
+            </p>
+            {/* On a wide screen only the pictures scroll, and the rest stays in sight. */}
+            <div className="md:min-h-0 md:flex-1 md:overflow-y-auto md:rounded-2xl md:border-2 md:border-line md:p-3">
+              <MediaGrid
+                pictures={pictures}
+                kind={kind}
+                projectId={projectId}
+              />
+            </div>
+          </>
+        ) : (
+          <p className="card grid place-items-center py-16 text-center text-soft md:flex-1">
+            Your photos and videos will show up here.
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -343,13 +419,16 @@ function FileList({
   return (
     <ul className="flex flex-col gap-2">
       {rows.map(({ id, name, state }) => (
-        <li key={id} className="flex justify-between gap-3 border-b py-2">
+        <li
+          key={id}
+          className="flex justify-between gap-3 border-b border-line py-2 text-sm"
+        >
           <span className="min-w-0 break-words">{name}</span>
           <span className="flex max-w-[50%] shrink-0 flex-col items-end text-right tabular-nums">
             {state}
             {onRemove && (
               <button
-                className="underline"
+                className="link"
                 aria-label={`Remove ${name}`}
                 onClick={() => void onRemove(id)}
               >

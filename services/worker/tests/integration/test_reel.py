@@ -226,3 +226,118 @@ def test_it_waits_until_everything_is_there(db: Db, change: str, reason: str) ->
     db.execute(change)  # pyright: ignore[reportArgumentType, reportCallIssue]
     with pytest.raises(psycopg.errors.RaiseException, match=reason):
         ask(db)
+
+
+def test_a_file_left_out_is_gone_and_comes_back(db: Db, storage: MemoryStorage) -> None:
+    def shown() -> tuple[Any, set[str]]:
+        runner.drain(db, storage, "w1")
+        version, edl = one(
+            db,
+            "select v.id, v.edl from projects p join edit_versions v on v.id = current_version_id",
+        )
+        return version, {slot["media_id"] for slot in edl["slots"]}
+
+    ask(db)
+    first, before = shown()
+    gone = sorted(before)[0]
+    with as_user(db, OWNER):
+        db.execute("select leave_out(%s, true)", (gone,))
+    ask(db)
+    second, after = shown()
+    assert second != first
+    assert after == before - {gone}
+    assert (
+        set(
+            one(
+                db,
+                "select payload -> 'keep' from jobs where status = 'succeeded'"
+                " and payload -> 'keep' <> '[]'",
+            )[0]
+        )
+        == after
+    )
+
+    with as_user(db, OWNER):
+        db.execute("select leave_out(%s, false)", (gone,))
+    ask(db)
+    assert shown()[0] == first, "the same choice gives the same reel"
+
+
+def test_changing_one_shot_makes_only_that_one_again(db: Db, storage: MemoryStorage) -> None:
+    ask(db)
+    runner.drain(db, storage, "w1")
+    first, edl = one(
+        db, "select v.id, v.edl from projects p join edit_versions v on v.id = current_version_id"
+    )
+    before = len(stored(storage, "segments"))
+    clip = next(slot for slot in edl["slots"] if slot["src_out"])
+    moved = {"op": "replace_slot", "slot": clip["id"], "media_id": clip["media_id"], "src_in": 0}
+
+    def change(version: Any, op: dict[str, Any]) -> None:
+        with as_user(db, OWNER):
+            db.execute("select edit_reel(%s, %s, %s)", (PROJECT, version, Jsonb([op])))
+        runner.drain(db, storage, "w1")
+
+    change(first, moved)
+    assert one(db, "select status from projects") == ("done",)
+    version, parent, by, ops, new = one(
+        db,
+        "select v.id, parent_id, created_by, ops, v.edl from projects p"
+        " join edit_versions v on v.id = current_version_id",
+    )
+    assert (parent, by, ops) == (first, "user", [moved])
+    changed = [a["id"] for a, b in zip(edl["slots"], new["slots"], strict=True) if a != b]
+    assert changed == [clip["id"]]
+    assert len(stored(storage, "segments")) == before + 1
+
+    change(version, {**moved, "slot": "gone"})
+    found = one(db, "select status, error, current_version_id from projects")
+    assert found == ("failed", "bad_edit", version), "the reel stays as it was"
+
+
+def test_a_file_is_put_into_the_reel(db: Db, storage: MemoryStorage) -> None:
+    ask(db)
+    runner.drain(db, storage, "w1")
+    query = "select v.id, v.edl from projects p join edit_versions v on v.id = current_version_id"
+    version, edl = one(db, query)
+    first = edl["slots"][0]
+    photo = next(s["media_id"] for s in edl["slots"][1:] if not s["src_out"])
+    op = {"op": "insert_slot", "slot": "n1", "media_id": photo, "src_in": 0, "before": first["id"]}
+    with as_user(db, OWNER):
+        db.execute("select edit_reel(%s, %s, %s)", (PROJECT, version, Jsonb([op])))
+    runner.drain(db, storage, "w1")
+    assert one(db, "select status, error from projects") == ("done", None)
+    new = one(db, query)[1]
+    assert [slot["media_id"] for slot in new["slots"][:2]] == [photo, first["media_id"]]
+    assert new["duration"] >= edl["duration"]
+
+
+def test_the_reel_follows_the_order_of_the_files(db: Db, storage: MemoryStorage) -> None:
+    ids = [
+        str(id) for (id,) in db.execute("select id from file_order(%s) order by place", (PROJECT,))
+    ]
+    with as_user(db, OWNER):
+        db.execute("select place_file(%s, %s)", (ids[-1], ids[0]))
+    ask(db)
+    runner.drain(db, storage, "w1")
+    edl = one(db, "select v.edl from projects p join edit_versions v on v.id = current_version_id")[
+        0
+    ]
+    shown = list(dict.fromkeys(slot["media_id"] for slot in edl["slots"]))
+    order = [ids[-1], *ids[:-1]]
+    assert shown == [id for id in order if id in shown]
+    assert shown[0] == ids[-1]
+
+
+def test_a_trimmed_video_shows_only_that_part(db: Db, storage: MemoryStorage) -> None:
+    (video,) = one(db, "select id from media_items where kind = 'video' order by id limit 1")
+    with as_user(db, OWNER):
+        db.execute("select trim_video(%s, 2.5, 4)", (video,))
+    ask(db)
+    runner.drain(db, storage, "w1")
+    edl = one(db, "select v.edl from projects p join edit_versions v on v.id = current_version_id")[
+        0
+    ]
+    shots = [slot for slot in edl["slots"] if slot["media_id"] == str(video)]
+    assert shots
+    assert all(slot["src_in"] >= 2.5 and slot["src_out"] <= 4 for slot in shots)

@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import psycopg
 
+from reelmaker_worker.jobs.handlers.drive import import_drive
 from reelmaker_worker.jobs.handlers.ingest import ingest
 from reelmaker_worker.jobs.handlers.music import analyse_song
 from reelmaker_worker.jobs.handlers.reel import make_reel
@@ -21,6 +22,7 @@ from reelmaker_worker.storage import R2Storage, Storage
 
 Handler = Callable[[dict[str, Any], psycopg.Connection[Any], Storage], None]
 HANDLERS: dict[str, Handler] = {
+    "drive": import_drive,
     "ingest": lambda payload, conn, storage: ingest(payload["media_id"], conn, storage),
     "music": lambda payload, conn, storage: analyse_song(payload["audio_key"], conn, storage),
     "reel": make_reel,
@@ -71,7 +73,17 @@ def _alive(queue: JobQueue, job: Job) -> Iterator[None]:
 
 def connect() -> psycopg.Connection[Any]:
     # Supabase's connection pooler doesn't support prepared statements.
-    return psycopg.connect(os.environ["DATABASE_URL"], autocommit=True, prepare_threshold=None)
+    return psycopg.connect(
+        os.environ["DATABASE_URL"],
+        autocommit=True,
+        prepare_threshold=None,
+        # Without these, a connection that dies silently blocks the worker forever.
+        connect_timeout=10,
+        keepalives_idle=30,
+        keepalives_interval=10,
+        keepalives_count=3,
+        tcp_user_timeout=60_000,
+    )
 
 
 def storage_from_env() -> R2Storage:
@@ -82,11 +94,17 @@ def storage_from_env() -> R2Storage:
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     storage, worker_id = storage_from_env(), f"local-{uuid4()}"
-    with connect() as conn:
-        while True:
-            sweep(conn, datetime.now(UTC))
-            drain(conn, storage, worker_id)
-            time.sleep(2)
+    while True:
+        try:
+            with connect() as conn:
+                while True:
+                    sweep(conn, datetime.now(UTC))
+                    drain(conn, storage, worker_id)
+                    time.sleep(2)
+        except psycopg.OperationalError as error:
+            # The sweeper brings back the job that was running.
+            log.warning("lost the database, connecting again: %s", error)
+            time.sleep(5)
 
 
 if __name__ == "__main__":
