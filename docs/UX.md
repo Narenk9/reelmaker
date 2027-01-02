@@ -1,5 +1,7 @@
 # UX: screens and interactions (mobile-first)
 
+**From M1 on, a project is one page with five steps that slide sideways: Photos and videos, Song, Cuts, Check, Your reel.** The user can go back and forth. The steps stay loaded, so uploads go on. Every choice is saved when the user moves on, and the reel starts only with the button in *Check*. Files are shown as a grid of square pictures. Each can be looked at, and left out of the reel, also after watching it ([ADR-0035](adr/0035-leaving-files-out.md)). Colours and shared button styles are in `apps/web/src/app/globals.css`.
+
 ## Screens
 1. **Sign in:** "Continue with Google" (primary) · "Email me a link" (fallback). Not invited → "Ask the owner for an invite".
 2. **Projects:** list with status chips, a "New reel" button, and remaining quota ("2 of 3 reels left this month").

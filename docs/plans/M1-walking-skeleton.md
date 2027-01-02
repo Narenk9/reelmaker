@@ -121,7 +121,17 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 **Files:** `supabase/migrations/20270102200000_google_photos.sql`, `apps/web/src/lib/photos.ts`, `app/api/photos/copy/`, `components/google-photos.tsx`
 - [x] Tests: another user can't add or finish a photo; only Google's own servers are asked; a file that doesn't fit is refused; choosing again continues
 - [x] Implement as in [ADR-0034](../adr/0034-google-photos-page-open.md)
-- [ ] Try it with a real Google account
+- [x] Try it with a real Google account: 130 files, 3.2 GB (2027-01-02)
+
+### Slice 9d: Leave files out of the reel
+**Files:** `supabase/migrations/20270102300000_left_out.sql`, `engine/simple_cut.py`, `jobs/handlers/reel.py`, `app/api/media/`
+- [x] Tests: another user can't leave a file out; the next reel keeps the other pictures; the same choice gives the same reel
+- [x] Implement as in [ADR-0035](../adr/0035-leaving-files-out.md)
+
+### Slice 9e: New look, sliding steps and picture grid
+**Files:** `apps/web/src/components/steps.tsx`, `media-grid.tsx`, `reel-maker.tsx`, and the look in `app/globals.css`
+- [x] Implement as in the sketch for the owner, on laptop and phone sizes
+- [ ] The owner approves the look and the wording
 
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`

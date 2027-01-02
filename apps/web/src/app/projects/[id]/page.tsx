@@ -1,20 +1,27 @@
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { CutsChoice } from "@/components/cut-tapper";
 import { DriveFolder } from "@/components/drive-import";
 import { GooglePhotos } from "@/components/google-photos";
-import { ReelMaker } from "@/components/reel-maker";
+import { CheckAndMake, FinishedReel } from "@/components/reel-maker";
+import { SongPicker } from "@/components/song-picker";
 import { SongUpload } from "@/components/song-upload";
+import { CHECK, FILES, REEL } from "@/lib/steps";
+import { StepByStep } from "@/components/steps";
 import { Uploader } from "@/components/uploader";
-import { fileState } from "@/lib/files";
+import type { SongHits } from "@/lib/cuts";
+import { fileState, type Picture } from "@/lib/files";
 import { UUID } from "@/lib/projects";
 import { leftOut } from "@/lib/reels";
+import { clock, type SongParts } from "@/lib/songs";
+import { signRead } from "@/lib/storage/sign";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
-  const [project, media, audio] = await Promise.all([
+  const [project, media, audio, section, hits] = await Promise.all([
     supabase
       .from("projects")
       .select(
@@ -25,9 +32,13 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
       .maybeSingle(),
     supabase
       .from("media_items")
-      .select("id, filename, status, error, source")
+      .select(
+        "id, filename, status, error, source, kind, seconds:duration_s, left_out",
+      )
       .eq("project_id", id)
-      .order("filename"),
+      .order("captured_at", { nullsFirst: false }) // The order in the reel.
+      .order("filename")
+      .order("id"),
     supabase
       .from("audio_sources")
       .select(
@@ -35,8 +46,11 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
       )
       .eq("project_id", id)
       .maybeSingle(),
+    supabase.rpc("song_section", { project: id }),
+    supabase.rpc("song_hits", { project: id }),
   ]);
-  const error = project.error ?? media.error ?? audio.error;
+  const error =
+    project.error ?? media.error ?? audio.error ?? section.error ?? hits.error;
   if (error) throw new Error("Could not load the project", { cause: error });
   if (!project.data) notFound();
 
@@ -45,7 +59,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     ? await supabase
         .from("edit_versions")
         .select(
-          "duration:edl->duration, start:edl->music->start_s, key:edl->music->>audio_key",
+          "duration:edl->duration, start:edl->music->start_s, key:edl->music->>audio_key, slots:edl->slots",
         )
         .eq("id", version)
         .single()
@@ -53,15 +67,31 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   if (reel?.error)
     throw new Error("Could not load the reel", { cause: reel.error });
   const song = audio.data;
-  const statuses = media.data!.map((file) => file.status as string);
+  const parts = section.data as (SongParts & { preview: string }) | null;
+  const taps = hits.data as (SongHits & { preview: string }) | null;
+  const url = parts && (await signRead(parts.preview));
+
+  const files = media.data!;
+  const statuses = files.map((file) => file.status as string);
+  const pictures: Picture[] = files
+    .filter((file) => file.status === "ingested")
+    .map(({ id, filename, kind, seconds, left_out }) => ({
+      id,
+      name: filename,
+      seconds: kind === "video" ? Number(seconds) : null,
+      leftOut: left_out,
+    }));
+  const chosen = pictures.filter((picture) => !picture.leftOut);
   const isPreparing = statuses.includes("uploaded");
   const isImporting = project.data.import?.state === "running";
   const notReady = isImporting
     ? "still_importing"
     : isPreparing
       ? "still_preparing"
-      : !statuses.includes("ingested")
-        ? "no_media"
+      : !chosen.length
+        ? pictures.length
+          ? "all_left_out"
+          : "no_media"
         : song?.status !== "analyzed"
           ? song?.status === "uploaded"
             ? "no_song"
@@ -72,43 +102,109 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     song?.key === reel?.data?.key &&
     song?.start === Number(reel?.data?.start) &&
     song.end !== null;
-  const saved = media.data!.map(({ id, filename, status, error, source }) => ({
-    id,
-    name: filename,
-    state: fileState(status, error, source),
-  }));
+  const slots = (reel?.data?.slots ?? []) as { media_id: string }[];
+  const shown = [...new Set(slots.map((slot) => slot.media_id))]
+    .map((id) => pictures.find((picture) => picture.id === id))
+    .filter((picture) => !!picture);
+  const songNote =
+    song?.status === "analyzed" && song.start !== null
+      ? `From ${clock(song.start)} to ${clock(song.end!)}`
+      : "";
   return (
     <>
-      <h1 className="text-2xl font-semibold break-words">{title}</h1>
-      <Uploader projectId={id} saved={saved}>
-        <DriveFolder projectId={id} last={project.data.import} />
-        {process.env.GOOGLE_CLIENT_ID && (
-          <GooglePhotos
-            projectId={id}
-            clientId={process.env.GOOGLE_CLIENT_ID}
-          />
-        )}
-      </Uploader>
-      <SongUpload projectId={id} song={song} />
-      <ReelMaker
-        projectId={id}
+      <StepByStep
+        title={title}
+        hasReel={!!version}
         status={status}
-        error={project.data.error}
-        progress={progress}
-        notReady={notReady}
-        note={leftOut(statuses)}
-        reel={
-          reel?.data
-            ? {
-                version,
-                duration: Number(reel.data.duration),
-                part: samePart ? song!.end! - song!.start! : 60,
-                start: Number(reel.data.start),
-                song: song?.key === reel.data.key ? song!.title : null,
-              }
-            : null
+        // Coming back, the user first sees how far a reel is, or that it failed.
+        first={
+          status === "exporting" || status === "failed"
+            ? CHECK
+            : version
+              ? REEL
+              : FILES
         }
-      />
+        notes={[
+          pictures.length
+            ? `${chosen.length} of ${pictures.length} for the reel`
+            : "",
+          songNote,
+          !song ? "" : song.cuts ? `${song.cuts.length} cuts` : "Automatic",
+          "",
+          "",
+        ]}
+      >
+        <Uploader
+          projectId={id}
+          pictures={pictures}
+          saved={files.map(({ id, filename, status, error, source }) => ({
+            id,
+            name: filename,
+            state: fileState(status, error, source),
+          }))}
+        >
+          {process.env.GOOGLE_CLIENT_ID && (
+            <GooglePhotos
+              projectId={id}
+              clientId={process.env.GOOGLE_CLIENT_ID}
+            />
+          )}
+          <DriveFolder projectId={id} last={project.data.import} />
+        </Uploader>
+        <SongUpload projectId={id} song={song}>
+          {parts && url && (
+            <SongPicker
+              key={parts.key}
+              projectId={id}
+              song={parts}
+              url={url}
+              hasCuts={!!song?.cuts}
+            />
+          )}
+        </SongUpload>
+        <div className="flex flex-col gap-5">
+          <h2>Cuts</h2>
+          {taps && url ? (
+            <CutsChoice
+              key={`${taps.key} ${taps.start}`}
+              projectId={id}
+              song={taps}
+              url={url}
+            />
+          ) : (
+            <p className="card">
+              {song?.status === "uploaded"
+                ? "Your song isn't ready yet."
+                : "Add a song first."}
+            </p>
+          )}
+        </div>
+        <CheckAndMake
+          projectId={id}
+          status={status}
+          error={project.data.error}
+          progress={progress}
+          notReady={notReady}
+          note={leftOut(statuses)}
+          pictures={chosen}
+          song={song}
+          hasReel={!!version}
+        />
+        {reel?.data ? (
+          <FinishedReel
+            projectId={id}
+            pictures={shown}
+            making={status === "exporting"}
+            reel={{
+              version,
+              duration: Number(reel.data.duration),
+              part: samePart ? song!.end! - song!.start! : 60,
+              start: Number(reel.data.start),
+              song: song?.key === reel.data.key ? song!.title : null,
+            }}
+          />
+        ) : null}
+      </StepByStep>
       {(isPreparing ||
         isImporting ||
         song?.status === "uploaded" ||

@@ -3,6 +3,27 @@ import { NOT_UPLOADED, UPLOADED, WAITING } from "./uploads";
 /** A file in the project's list, with its state in words. */
 export type Row = { id: string; name: string; state: string };
 
+/** A photo or video that is ready. */
+export type Picture = {
+  id: string;
+  name: string;
+  /** How long a video is. Null for a photo. */
+  seconds: number | null;
+  leftOut: boolean;
+};
+
+export const KINDS = ["All", "Videos", "Photos", "Left out"] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const ofKind = (pictures: Picture[], kind: Kind) =>
+  pictures.filter(
+    ({ seconds, leftOut }) =>
+      kind === "All" ||
+      (kind === "Left out"
+        ? leftOut
+        : (kind === "Videos") === (seconds !== null)),
+  );
+
 // Why the worker could not use a file.
 const PROBLEMS: Record<string, string> = {
   duplicate: "Left out. It's the same as another file.",
@@ -13,7 +34,7 @@ const PROBLEMS: Record<string, string> = {
   too_slow: "Can't be used. It took too long to prepare.",
 };
 const PREPARING = "Preparing…";
-const READY = "Ready";
+export const READY = "Ready";
 const COPYING = "Copying…";
 const NOT_COPIED = "Not copied from Google Photos yet.";
 
@@ -54,7 +75,19 @@ export function mergeRows(shown: Row[], saved: Row[]): Row[] {
   return [...merged, ...moving.values()];
 }
 
-export function filesSummary(rows: Row[]): string {
-  const ready = rows.filter((row) => row.state === READY).length;
-  return `${ready} of ${rows.length} files ready`;
+/** What the user still has to wait for. */
+export function waitingFor(rows: Row[]): string | null {
+  const count = (states: (state: string) => boolean) =>
+    rows.filter((row) => states(row.state)).length;
+  const parts = [
+    [count(isMoving), "uploading"],
+    [count((state) => state === COPYING), "being copied"],
+    [
+      count((state) => state === PREPARING || state === UPLOADED),
+      "being prepared",
+    ],
+  ]
+    .filter(([n]) => n)
+    .map(([n, what]) => `${n} ${what}`);
+  return parts.length ? `${parts.join(", ")}…` : null;
 }

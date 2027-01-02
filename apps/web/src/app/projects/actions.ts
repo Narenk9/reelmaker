@@ -42,6 +42,25 @@ export async function removeFile(media: string): Promise<boolean> {
   return !error;
 }
 
+/** Leaves a file out of the next reel, or takes it back. Returns whether that worked. */
+export async function leaveOut(media: string, out: boolean): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .rpc("leave_out", { media, out_of_reel: out })
+    .then(async (answer) =>
+      answer.error
+        ? answer
+        : supabase
+            .from("media_items")
+            .select("project_id")
+            .eq("id", media)
+            .single(),
+    );
+  if (error) return false;
+  revalidatePath(`/projects/${data.project_id}`);
+  return true;
+}
+
 const SONG_PROBLEMS = ["rights_required", "bad_title", "empty", "too_big"];
 
 /** Registers the project's song, and returns a link to store it. */
@@ -82,22 +101,22 @@ export async function finishSong(
   return true;
 }
 
-/** Saves which part of the song the reel uses, and returns to the project. */
+/** Saves which part of the song the reel uses. Returns whether that worked. */
 export async function chooseSection(
   project: string,
   key: string,
-  form: FormData,
-) {
+  start: number,
+): Promise<boolean> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("choose_section", {
     project,
     key,
-    start_s: Number(form.get("start")),
+    start_s: start,
   });
-  // Not found: the song was replaced in the meantime. The project page shows the new one.
-  if (error && error.message !== "not_found")
-    throw new Error("Could not save the part", { cause: error });
-  redirect(`/projects/${project}`);
+  if (error) console.error("Could not save the part", error);
+  // Also if the song was replaced in the meantime. The page then shows the new one.
+  revalidatePath(`/projects/${project}`);
+  return !error;
 }
 
 /** A new link to play the user's song, or null if it was replaced. */

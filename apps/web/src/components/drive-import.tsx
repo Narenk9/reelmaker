@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState, useTransition } from "react";
 import { importDrive } from "@/app/projects/actions";
+import { SourceLabel } from "@/components/icon";
 import {
   type DriveImport,
   driveProblem,
@@ -38,14 +39,18 @@ export function DriveFolder({
   return (
     <div className="flex flex-col gap-3">
       <details open={!!failed || undefined}>
-        <summary className="cursor-pointer underline">
-          Add a Google Drive folder
+        <summary className="tile">
+          <SourceLabel
+            icon="folder"
+            title="Google Drive"
+            text="Paste a link to a folder"
+          />
         </summary>
         <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1 font-semibold">
             Link to the folder
             <input
-              className="rounded-lg border p-3"
+              className="field"
               name="link"
               type="url"
               inputMode="url"
@@ -59,10 +64,7 @@ export function DriveFolder({
             Until you turn that off again, anyone who has the link can see your
             files.
           </p>
-          <button
-            disabled={asking}
-            className="w-full rounded-lg border border-black p-3 font-medium disabled:opacity-50"
-          >
+          <button disabled={asking} className="btn">
             Copy from Google Drive
           </button>
         </form>

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { addPhotos } from "@/app/projects/actions";
 import { useRefresh } from "@/components/auto-refresh";
+import { SourceLabel } from "@/components/icon";
+import { useLeaveWarning } from "@/components/use-leave-warning";
 import { refusal } from "@/lib/drive";
 import {
   claims,
@@ -133,17 +135,13 @@ export function GooglePhotos({
   const run = useRef(0); // Which attempt is the current one. Leaving the page ends it.
 
   useEffect(() => () => void run.current++, []);
+  useLeaveWarning(
+    step === "copy"
+      ? "Your photos are still being copied. Leave anyway?"
+      : null,
+  );
   useEffect(() => {
     if (step !== "copy") return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    // Links inside the app don't cause that event, but they end the copying too.
-    const ask = (event: MouseEvent) => {
-      const link = (event.target as Element).closest("a");
-      if (!link || link.target || link.pathname.startsWith("/api/")) return;
-      if (confirm("Your photos are still being copied. Leave anyway?")) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
     // A phone whose screen goes off would stop the copying.
     let lock: Promise<WakeLockSentinel | undefined> | undefined;
     const keepScreenOn = () => {
@@ -151,12 +149,8 @@ export function GooglePhotos({
         lock = navigator.wakeLock?.request("screen").catch(() => undefined);
     };
     keepScreenOn();
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", ask, true);
     document.addEventListener("visibilitychange", keepScreenOn);
     return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", ask, true);
       document.removeEventListener("visibilitychange", keepScreenOn);
       void lock?.then((held) => held?.release());
     };
@@ -275,14 +269,18 @@ export function GooglePhotos({
   return (
     <div className="flex flex-col gap-3">
       {copying ? (
-        <p role="status">
+        <p role="status" className="card">
           Copying {progress.done} of {progress.all} from Google Photos… Keep
           this page open until it&apos;s done.
         </p>
       ) : (
         <details onToggle={(event) => event.currentTarget.open && load()}>
-          <summary className="cursor-pointer underline">
-            Choose from Google Photos
+          <summary className="tile">
+            <SourceLabel
+              icon="photos"
+              title="Google Photos"
+              text="Choose from your library"
+            />
           </summary>
           <div className="mt-3 flex flex-col gap-3">
             {step === "start" ? (
@@ -292,11 +290,7 @@ export function GooglePhotos({
                   only get the ones you choose. Videos come as copies that
                   Google has converted.
                 </p>
-                <button
-                  disabled={!ready}
-                  onClick={signIn}
-                  className="w-full rounded-lg border border-black p-3 font-medium disabled:opacity-50"
-                >
+                <button disabled={!ready} onClick={signIn} className="btn">
                   Sign in to Google
                 </button>
               </>
@@ -310,7 +304,7 @@ export function GooglePhotos({
                   href={pickerUri}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full rounded-lg border border-black p-3 text-center font-medium"
+                  className="btn"
                 >
                   Open Google Photos
                 </a>
