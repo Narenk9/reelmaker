@@ -110,6 +110,37 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Owner decides on [ADR-0032](../adr/0032-progress-by-asking.md): progress by asking every 3 seconds, instead of Realtime events
 - [x] Implement progress, the player, "Save video" for both exports, and the card with the song title and start time
 
+### 9b. Import from a Google Drive link
+**Files:** `supabase/migrations/20270102100000_drive_import.sql`, `reelmaker_worker/sources/drive.py`, `jobs/handlers/drive.py`, `apps/web/src/components/drive-import.tsx`
+**Produces:** `import_drive(project, folder, resource_key)`, `projects.import`, and `media_items` with `source = 'drive'`
+- [x] Tests: another user can't import or see it; folders inside and long listings are read; a second try goes on where the first stopped; every file left out is named; the link isn't kept; no reel is made while files are still coming
+- [x] Implement with an API key, in the worker only
+- [ ] Try it with a real shared folder
+
+### 9c. Choose from Google Photos
+**Files:** `supabase/migrations/20270102200000_google_photos.sql`, `apps/web/src/lib/photos.ts`, `app/api/photos/copy/`, `components/google-photos.tsx`
+- [x] Tests: another user can't add or finish a photo; only Google's own servers are asked; a file that doesn't fit is refused; choosing again continues
+- [x] Implement as in [ADR-0034](../adr/0034-google-photos-page-open.md)
+- [x] Try it with a real Google account: 130 files, 3.2 GB (2027-01-02)
+
+### Slice 9d: Leave files out of the reel
+**Files:** `supabase/migrations/20270102300000_left_out.sql`, `engine/simple_cut.py`, `jobs/handlers/reel.py`, `app/api/media/`
+- [x] Tests: another user can't leave a file out; the next reel keeps the other pictures; the same choice gives the same reel
+- [x] Implement as in [ADR-0035](../adr/0035-leaving-files-out.md)
+
+### Slice 9e: New look, sliding steps and picture grid
+**Files:** `apps/web/src/components/steps.tsx`, `media-grid.tsx`, `reel-maker.tsx`, and the look in `app/globals.css`
+- [x] Implement as in the sketch for the owner, on laptop and phone sizes
+- [ ] The owner approves the look and the wording
+
+### Slice 9f: Change single shots
+**Files:** `domain/edit_ops.py`, `engine/edit.py`, `supabase/migrations/20270102400000_edit_reel.sql`, `apps/web/src/lib/shots.ts`, `components/shot-editor.tsx`
+- [x] Tests: each op changes only its neighbours; any ops keep the rules of a reel; the preview and the worker agree; another user can't change a reel; only the changed shot is rendered again
+- [x] Implement as in [ADR-0036](../adr/0036-change-single-shots.md)
+- [x] Drag and drop to another place, with buttons as the other way to do it
+- [x] Put files that came later between two shots, without losing changes (ADR-0037)
+- [ ] The owner tries it on the real trip
+
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`

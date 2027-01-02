@@ -56,8 +56,3 @@ export function nearest(starts: number[], time: number): number {
   if (after === 0) return 0;
   return time - starts[after - 1]! <= starts[after]! - time ? after - 1 : after;
 }
-
-export const cutsState = (cuts: number[] | null) =>
-  cuts
-    ? `Your reel will use your own cuts (${cuts.length}).`
-    : "The cuts follow the song automatically.";

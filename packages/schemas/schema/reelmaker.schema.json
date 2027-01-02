@@ -86,6 +86,133 @@
       "title": "EDL",
       "type": "object"
     },
+    "EditOps": {
+      "description": "In the order the user made them.",
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "insert_slot": "#/$defs/InsertSlot",
+            "move_slot": "#/$defs/MoveSlot",
+            "replace_slot": "#/$defs/ReplaceSlot",
+            "resize_slot": "#/$defs/ResizeSlot"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ReplaceSlot"
+          },
+          {
+            "$ref": "#/$defs/ResizeSlot"
+          },
+          {
+            "$ref": "#/$defs/MoveSlot"
+          },
+          {
+            "$ref": "#/$defs/InsertSlot"
+          }
+        ]
+      },
+      "title": "EditOps",
+      "type": "array"
+    },
+    "InsertSlot": {
+      "additionalProperties": false,
+      "description": "Puts another photo or video between two shots. The reel gets longer, and those after it\nmove on by one place. If it can't get longer, the user says which shot to take out, and only\nthose in between move.",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The slot that comes after it, or null for the end",
+          "title": "Before"
+        },
+        "media_id": {
+          "minLength": 1,
+          "title": "Media Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "insert_slot",
+          "title": "Op",
+          "type": "string"
+        },
+        "out": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The slot that makes room, in a full reel",
+          "title": "Out"
+        },
+        "slot": {
+          "description": "A new id",
+          "pattern": "^n[1-9][0-9]{0,5}$",
+          "title": "Slot",
+          "type": "string"
+        },
+        "src_in": {
+          "description": "0 for photos",
+          "minimum": 0,
+          "title": "Src In",
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "slot",
+        "media_id",
+        "src_in",
+        "before"
+      ],
+      "title": "InsertSlot",
+      "type": "object"
+    },
+    "MoveSlot": {
+      "additionalProperties": false,
+      "description": "Shows a shot earlier or later in the reel. Those in between make room.",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The slot that comes after it, or null for the end",
+          "title": "Before"
+        },
+        "op": {
+          "const": "move_slot",
+          "title": "Op",
+          "type": "string"
+        },
+        "slot": {
+          "minLength": 1,
+          "title": "Slot",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "slot",
+        "before"
+      ],
+      "title": "MoveSlot",
+      "type": "object"
+    },
     "MusicRef": {
       "additionalProperties": false,
       "description": "The part of the stored song that plays under the reel.",
@@ -111,6 +238,70 @@
         "end_s"
       ],
       "title": "MusicRef",
+      "type": "object"
+    },
+    "ReplaceSlot": {
+      "additionalProperties": false,
+      "description": "Shows another photo or video, or another moment of the same video, for just as long.",
+      "properties": {
+        "media_id": {
+          "minLength": 1,
+          "title": "Media Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "replace_slot",
+          "title": "Op",
+          "type": "string"
+        },
+        "slot": {
+          "minLength": 1,
+          "title": "Slot",
+          "type": "string"
+        },
+        "src_in": {
+          "description": "0 for photos",
+          "minimum": 0,
+          "title": "Src In",
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "slot",
+        "media_id",
+        "src_in"
+      ],
+      "title": "ReplaceSlot",
+      "type": "object"
+    },
+    "ResizeSlot": {
+      "additionalProperties": false,
+      "description": "Moves the cut after a slot. What comes after the next slots doesn't move.",
+      "properties": {
+        "end": {
+          "description": "On a hit, in seconds in the reel",
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "number"
+        },
+        "op": {
+          "const": "resize_slot",
+          "title": "Op",
+          "type": "string"
+        },
+        "slot": {
+          "minLength": 1,
+          "title": "Slot",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "slot",
+        "end"
+      ],
+      "title": "ResizeSlot",
       "type": "object"
     },
     "Slot": {
