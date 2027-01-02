@@ -1,5 +1,7 @@
 // The refusals from make_reel(), and why the worker could not make one.
 const PROBLEMS: Record<string, string> = {
+  still_importing:
+    "Your files are still coming from Google Drive. You can make your reel after that.",
   still_preparing:
     "Your files are still being prepared. You can make your reel after that.",
   add_song: "Add a song first.",

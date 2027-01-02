@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseFolder } from "@/lib/drive";
 import { projectProblem } from "@/lib/projects";
 import { hasArrived, signRead, signWhole } from "@/lib/storage/sign";
 import { createClient } from "@/lib/supabase/server";
@@ -137,7 +138,12 @@ export async function chooseCuts(
   return "saved";
 }
 
-const REEL_PROBLEMS = ["still_preparing", "no_song", "no_media"];
+const REEL_PROBLEMS = [
+  "still_importing",
+  "still_preparing",
+  "no_song",
+  "no_media",
+];
 
 /** Asks for the reel. Returns the code of a problem, if any. */
 export async function makeReel(project: string): Promise<string | null> {
@@ -147,4 +153,37 @@ export async function makeReel(project: string): Promise<string | null> {
   if (!error) return null;
   if (REEL_PROBLEMS.includes(error.message)) return error.message;
   throw new Error("Could not ask for the reel", { cause: error });
+}
+
+/** Starts copying a shared Google Drive folder. Returns the code of a problem, if any. */
+export async function importDrive(
+  project: string,
+  link: string,
+): Promise<string | null> {
+  const found = parseFolder(link);
+  if (!found) return "bad_link";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("import_drive", {
+    project,
+    folder: found.folder,
+    resource_key: found.resourceKey,
+  });
+  revalidatePath(`/projects/${project}`);
+  // If another import is running, the page now shows that one.
+  if (!error || error.message === "already_importing") return null;
+  if (error.message === "bad_link") return error.message;
+  throw new Error("Could not start the import", { cause: error });
+}
+
+export type PhotoAnswer = FileAnswer | { id: string; done: true };
+
+/** Registers files chosen in Google Photos. The answers come back in the same order. */
+export async function addPhotos(
+  project: string,
+  files: { name: string; type: string; ref: string; time: string | null }[],
+): Promise<PhotoAnswer[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("add_photos", { project, files });
+  if (error) throw new Error("Could not add the photos", { cause: error });
+  return data;
 }

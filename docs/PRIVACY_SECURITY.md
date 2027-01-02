@@ -24,7 +24,7 @@ Retention runs as a scheduled job (`retention_sweep`) with an audit entry per de
 - **Row-level security on every table.** Workers use the service role, never exposed to the browser.
 - **Storage:** private R2 bucket. Access only via **short-lived presigned URLs** (PUT for upload parts, GET for previews and exports, ≤ 15 min, export downloads ≤ 1h). Keys are namespaced by `project_id`.
 - **Upload validation:** size and count limits, real-format detection, decoding only in sandboxed workers, ffmpeg/ImageMagick-style inputs never touched by the web tier.
-- **Google tokens (Drive/Photos):** requested only when the user chooses that source (incremental consent). Used once by the import job. **Never persisted.** Scope `drive.file` only.
+- **Google tokens (Drive/Photos):** requested only when the user chooses that source (incremental consent). **Never persisted.** For Google Photos the token stays in the page and goes along with each request to copy a file ([ADR-0034](adr/0034-google-photos-page-open.md)). Scopes: `drive.file` and `photospicker.mediaitems.readonly` only.
 - **Secrets:** Vercel env, Supabase secrets, GCP/Modal secret stores. Never in the repo. Rotated quarterly.
 - **Rate limits:** per user on API routes (upload presigns, refinements, exports). Quotas per month.
 - **Share links:** random 128-bit token, stored hashed, 7-day expiry, revocable, preview quality only.
