@@ -8,9 +8,10 @@ import {
   useTransition,
 } from "react";
 import { makeReel } from "@/app/projects/actions";
-import { MediaGrid } from "@/components/media-grid";
+import { ShotEditor } from "@/components/shot-editor";
 import { useSteps } from "@/components/steps";
 import type { Picture } from "@/lib/files";
+import type { Shot } from "@/lib/shots";
 import { CHECK, CUTS, FILES, REEL, SONG } from "@/lib/steps";
 import { isShort, type Reel, reelProblem, reelUrl } from "@/lib/reels";
 import { clock, type Song } from "@/lib/songs";
@@ -44,6 +45,7 @@ export function CheckAndMake({
   pictures,
   song,
   hasReel,
+  edited,
 }: {
   projectId: string;
   status: string;
@@ -56,6 +58,8 @@ export function CheckAndMake({
   pictures: Picture[];
   song: Song | null;
   hasReel: boolean;
+  /** Whether the user changed single shots of the reel. */
+  edited: boolean;
 }) {
   const { saving } = useSteps();
   const { ask, asking, failed } = useMake(projectId);
@@ -147,6 +151,12 @@ export function CheckAndMake({
                 ? reelProblem(notReady)
                 : (note ?? "Nothing starts until you press this.")}
             </p>
+            {edited && (
+              <p>
+                A new reel starts over, without your changes to single shots. To
+                keep those, go on in <b>Your reel</b>.
+              </p>
+            )}
           </>
         )}
       </div>
@@ -182,23 +192,28 @@ function Choice({
   );
 }
 
-/** Plays the reel, and lets the user take pictures out of it. */
+/** Plays the reel, and lets the user change single shots. */
 export function FinishedReel({
   projectId,
   reel,
+  slots,
+  hits,
   pictures,
+  editable,
   making,
 }: {
   projectId: string;
   reel: Reel;
-  /** Those in the reel, in order. */
+  slots: Shot[];
+  /** Where a cut may be, in seconds in the song. */
+  hits: number[];
+  /** All of the project, in the order they were taken. */
   pictures: Picture[];
+  /** Not if the song was replaced since. */
+  editable: boolean;
   making: boolean;
 }) {
-  const { saving } = useSteps();
-  const { ask, asking, failed } = useMake(projectId);
   const { version, duration, start, song } = reel;
-  const gone = pictures.filter((one) => one.leftOut).length;
 
   return (
     <div className="grid items-start gap-8 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
@@ -235,29 +250,20 @@ export function FinishedReel({
             </li>
           </ol>
         </details>
-        <div>
-          <h3 className="text-xl font-bold">In this reel</h3>
-          <p className="text-soft">
-            Don&apos;t like one? Untick it, and make the reel again. The others
-            stay.
-          </p>
-        </div>
-        {failed && <p role="alert">{reelProblem(null)}</p>}
-        {gone > 0 && !making && (
-          <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-deep p-3 pl-5 text-white">
-            <p role="status">
-              {gone === 1 ? "1 file" : `${gone} files`} left out
-            </p>
-            <button
-              className="btn-main"
-              disabled={asking || saving}
-              onClick={ask}
-            >
-              Make the reel again
-            </button>
-          </div>
+        {editable ? (
+          <ShotEditor
+            key={version}
+            projectId={projectId}
+            version={version}
+            start={start}
+            slots={slots}
+            hits={hits}
+            pictures={pictures}
+            making={making}
+          />
+        ) : (
+          <p className="card">{reelProblem("song_changed")}</p>
         )}
-        <MediaGrid pictures={pictures} />
       </div>
     </div>
   );

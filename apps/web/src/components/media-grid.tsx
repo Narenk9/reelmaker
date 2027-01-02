@@ -13,11 +13,11 @@ import { useSteps } from "@/components/steps";
 import type { Picture } from "@/lib/files";
 import { clock } from "@/lib/songs";
 
-const picture = (id: string, size: "small" | "large") =>
+export const picture = (id: string, size: "small" | "large") =>
   `/api/media/${id}/${size}`;
 
-/** Photos and videos as square pictures. Each can be looked at, and left out of the reel. */
-export function MediaGrid({ pictures }: { pictures: Picture[] }) {
+/** Leaves files out and takes them back. The pictures show it before it is saved. */
+export function useLeaveOut(pictures: Picture[]) {
   const { save } = useSteps();
   const [shown, change] = useOptimistic(
     pictures,
@@ -25,10 +25,6 @@ export function MediaGrid({ pictures }: { pictures: Picture[] }) {
       all.map((one) => (one.id === id ? { ...one, leftOut } : one)),
   );
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const at = shown.findIndex(({ id }) => id === open);
-  const big = shown[at];
 
   function toggle({ id, leftOut }: Picture) {
     setFailed(false);
@@ -39,6 +35,17 @@ export function MediaGrid({ pictures }: { pictures: Picture[] }) {
       if (!(await saved)) setFailed(true);
     });
   }
+  return { shown, toggle, failed };
+}
+
+/** Photos and videos as square pictures. Each can be looked at, and left out of the reel. */
+export function MediaGrid({ pictures }: { pictures: Picture[] }) {
+  const { shown, toggle, failed } = useLeaveOut(pictures);
+  const [open, setOpen] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const at = shown.findIndex(({ id }) => id === open);
+  const big = shown[at];
+
   // Such as the last one that was left out, when it is taken back.
   const isGone = open !== null && !big;
   useEffect(() => {

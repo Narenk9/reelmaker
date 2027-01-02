@@ -1,5 +1,6 @@
 "use server";
 
+import type { EditOps } from "@reelmaker/schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseFolder } from "@/lib/drive";
@@ -172,6 +173,21 @@ export async function makeReel(project: string): Promise<string | null> {
   if (!error) return null;
   if (REEL_PROBLEMS.includes(error.message)) return error.message;
   throw new Error("Could not ask for the reel", { cause: error });
+}
+
+/** Asks for the reel with changes to single shots. Returns the code of a problem, if any. */
+export async function editReel(
+  project: string,
+  version: string,
+  ops: EditOps,
+): Promise<string | null> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("edit_reel", { project, version, ops });
+  revalidatePath(`/projects/${project}`);
+  if (!error) return null;
+  if (["reel_changed", "song_changed", "bad_edit"].includes(error.message))
+    return error.message;
+  throw new Error("Could not change the reel", { cause: error });
 }
 
 /** Starts copying a shared Google Drive folder. Returns the code of a problem, if any. */

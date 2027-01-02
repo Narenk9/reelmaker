@@ -1,0 +1,91 @@
+{
+  "start": 10,
+  "lengths": { "p1": null, "p2": null, "p3": null, "v1": 8, "v2": 2.5 },
+  "hits": [10, 10.5, 11, 11.5, 12, 12.5, 13, 13.25, 13.5, 14, 14.5, 14.75, 15, 15.5, 16],
+  "slots": [
+    ["s1", "p1", 0, 1, 0, 0],
+    ["s2", "v1", 1, 2.5, 3, 4.5],
+    ["s3", "p2", 2.5, 3, 0, 0],
+    ["s4", "v2", 3, 4, 0.5, 1.5],
+    ["s5", "p3", 4, 6, 0, 0]
+  ],
+  "cases": [
+    {
+      "name": "another moment of the same video",
+      "ops": [{ "op": "replace_slot", "slot": "s2", "media_id": "v1", "src_in": 5 }],
+      "changed": { "s2": ["s2", "v1", 1, 2.5, 5, 6.5] }
+    },
+    {
+      "name": "a moment too near the end moves back",
+      "ops": [{ "op": "replace_slot", "slot": "s2", "media_id": "v1", "src_in": 7.5 }],
+      "changed": { "s2": ["s2", "v1", 1, 2.5, 6.5, 8] }
+    },
+    {
+      "name": "a photo in place of a video",
+      "ops": [{ "op": "replace_slot", "slot": "s4", "media_id": "p1", "src_in": 0 }],
+      "changed": { "s4": ["s4", "p1", 3, 4, 0, 0] }
+    },
+    {
+      "name": "longer: the next one is removed",
+      "ops": [{ "op": "resize_slot", "slot": "s2", "end": 3 }],
+      "changed": { "s2": ["s2", "v1", 1, 3, 3, 5], "s3": null }
+    },
+    {
+      "name": "longer: one is removed, and the one after starts later",
+      "ops": [{ "op": "resize_slot", "slot": "s2", "end": 3.5 }],
+      "changed": { "s2": ["s2", "v1", 1, 3.5, 3, 5.5], "s3": null, "s4": ["s4", "v2", 3.5, 4, 1, 1.5] }
+    },
+    {
+      "name": "shorter: the next one starts earlier",
+      "ops": [{ "op": "resize_slot", "slot": "s1", "end": 0.5 }],
+      "changed": { "s1": ["s1", "p1", 0, 0.5, 0, 0], "s2": ["s2", "v1", 0.5, 2.5, 2.5, 4.5] }
+    },
+    {
+      "name": "shorter: the next one has nothing earlier, so it shows more at its end",
+      "ops": [{ "op": "resize_slot", "slot": "s2", "end": 2 }, { "op": "resize_slot", "slot": "s3", "end": 2.5 }],
+      "changed": {
+        "s2": ["s2", "v1", 1, 2, 3, 4],
+        "s3": ["s3", "p2", 2, 2.5, 0, 0],
+        "s4": ["s4", "v2", 2.5, 4, 0, 1.5]
+      }
+    },
+    {
+      "name": "a hit between two frames",
+      "ops": [{ "op": "resize_slot", "slot": "s4", "end": 4.766667 }],
+      "changed": {
+        "s4": ["s4", "v2", 3, 4.766667, 0.5, 2.266667],
+        "s5": ["s5", "p3", 4.766667, 6, 0, 0]
+      }
+    },
+    {
+      "name": "a video too short to fill the rest of the reel",
+      "ops": [{ "op": "resize_slot", "slot": "s4", "end": 6 }],
+      "changed": null
+    },
+    {
+      "name": "not between two hits",
+      "ops": [{ "op": "resize_slot", "slot": "s2", "end": 2.7 }],
+      "changed": null
+    },
+    {
+      "name": "not too short to see",
+      "ops": [{ "op": "resize_slot", "slot": "s2", "end": 3.25 }, { "op": "resize_slot", "slot": "s3", "end": 3.25 }],
+      "changed": null
+    },
+    {
+      "name": "not longer than a photo may be",
+      "ops": [{ "op": "resize_slot", "slot": "s1", "end": 2.5 }],
+      "changed": null
+    },
+    {
+      "name": "not longer than the video",
+      "ops": [{ "op": "replace_slot", "slot": "s2", "media_id": "v2", "src_in": 0 }, { "op": "resize_slot", "slot": "s2", "end": 4 }],
+      "changed": null
+    },
+    {
+      "name": "not with a file that isn't there",
+      "ops": [{ "op": "replace_slot", "slot": "s1", "media_id": "gone", "src_in": 0 }],
+      "changed": null
+    }
+  ]
+}

@@ -62,3 +62,16 @@
     @apply flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-line p-3.5 text-left font-bold transition-colors hover:border-main;
   }
 }
+
+/* A slider whose handle is as wide as the part of the video it chooses. */
+.moment {
+  @apply h-14 w-full cursor-grab appearance-none rounded-xl bg-tint active:cursor-grabbing;
+}
+.moment::-webkit-slider-thumb {
+  @apply h-14 appearance-none rounded-xl border-4 border-main bg-main/25;
+  width: var(--part);
+}
+.moment::-moz-range-thumb {
+  @apply box-border h-14 rounded-xl border-4 border-solid border-main bg-main/25;
+  width: var(--part);
+}

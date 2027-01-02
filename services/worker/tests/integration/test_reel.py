@@ -261,3 +261,35 @@ def test_a_file_left_out_is_gone_and_comes_back(db: Db, storage: MemoryStorage) 
         db.execute("select leave_out(%s, false)", (gone,))
     ask(db)
     assert shown()[0] == first, "the same choice gives the same reel"
+
+
+def test_changing_one_shot_makes_only_that_one_again(db: Db, storage: MemoryStorage) -> None:
+    ask(db)
+    runner.drain(db, storage, "w1")
+    first, edl = one(
+        db, "select v.id, v.edl from projects p join edit_versions v on v.id = current_version_id"
+    )
+    before = len(stored(storage, "segments"))
+    clip = next(slot for slot in edl["slots"] if slot["src_out"])
+    moved = {"op": "replace_slot", "slot": clip["id"], "media_id": clip["media_id"], "src_in": 0}
+
+    def change(version: Any, op: dict[str, Any]) -> None:
+        with as_user(db, OWNER):
+            db.execute("select edit_reel(%s, %s, %s)", (PROJECT, version, Jsonb([op])))
+        runner.drain(db, storage, "w1")
+
+    change(first, moved)
+    assert one(db, "select status from projects") == ("done",)
+    version, parent, by, ops, new = one(
+        db,
+        "select v.id, parent_id, created_by, ops, v.edl from projects p"
+        " join edit_versions v on v.id = current_version_id",
+    )
+    assert (parent, by, ops) == (first, "user", [moved])
+    changed = [a["id"] for a, b in zip(edl["slots"], new["slots"], strict=True) if a != b]
+    assert changed == [clip["id"]]
+    assert len(stored(storage, "segments")) == before + 1
+
+    change(version, {**moved, "slot": "gone"})
+    found = one(db, "select status, error, current_version_id from projects")
+    assert found == ("failed", "bad_edit", version), "the reel stays as it was"

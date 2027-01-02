@@ -13,6 +13,7 @@ import type { SongHits } from "@/lib/cuts";
 import { fileState, type Picture } from "@/lib/files";
 import { UUID } from "@/lib/projects";
 import { leftOut } from "@/lib/reels";
+import type { Shot } from "@/lib/shots";
 import { clock, type SongParts } from "@/lib/songs";
 import { signRead } from "@/lib/storage/sign";
 import { createClient } from "@/lib/supabase/server";
@@ -59,7 +60,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     ? await supabase
         .from("edit_versions")
         .select(
-          "duration:edl->duration, start:edl->music->start_s, key:edl->music->>audio_key, slots:edl->slots",
+          "duration:edl->duration, start:edl->music->start_s, key:edl->music->>audio_key, slots:edl->slots, by:created_by",
         )
         .eq("id", version)
         .single()
@@ -102,10 +103,6 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     song?.key === reel?.data?.key &&
     song?.start === Number(reel?.data?.start) &&
     song.end !== null;
-  const slots = (reel?.data?.slots ?? []) as { media_id: string }[];
-  const shown = [...new Set(slots.map((slot) => slot.media_id))]
-    .map((id) => pictures.find((picture) => picture.id === id))
-    .filter((picture) => !!picture);
   const songNote =
     song?.status === "analyzed" && song.start !== null
       ? `From ${clock(song.start)} to ${clock(song.end!)}`
@@ -189,11 +186,20 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
           pictures={chosen}
           song={song}
           hasReel={!!version}
+          edited={reel?.data.by === "user"}
         />
         {reel?.data ? (
           <FinishedReel
             projectId={id}
-            pictures={shown}
+            pictures={pictures}
+            slots={reel.data.slots as unknown as Shot[]}
+            hits={
+              taps?.key === reel.data.key &&
+              Number(taps.start) === Number(reel.data.start)
+                ? taps.hits.map(([time]) => time)
+                : []
+            }
+            editable={song?.key === reel.data.key && song.status === "analyzed"}
             making={status === "exporting"}
             reel={{
               version,

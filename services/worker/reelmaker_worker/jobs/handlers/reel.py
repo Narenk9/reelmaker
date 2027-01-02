@@ -14,14 +14,17 @@ from uuid import UUID
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
+from reelmaker_worker.domain.edit_ops import EditOps
 from reelmaker_worker.domain.edl import EDL, FPS, Moment, Slot
 from reelmaker_worker.domain.music import MusicAnalysis, Window
+from reelmaker_worker.engine.edit import BadEdit, apply_edits
 from reelmaker_worker.engine.simple_cut import TooLittleMedia, simple_cut
 from reelmaker_worker.media.render import VERSION, add_song, join, render_segment
 from reelmaker_worker.media.tools import BadFile
 from reelmaker_worker.storage import Storage
 
 SOLVER_VERSION = "simple-cut-1"
+EDIT_VERSION = "edit-1"
 log = logging.getLogger(__name__)
 
 AT_ONCE = 4  # Files. Each ffmpeg uses several cores itself.
@@ -35,17 +38,19 @@ def make_reel(payload: dict[str, Any], conn: Connection[Any], storage: Storage) 
     if not wanted:
         return  # Another one was asked for since.
     try:
-        edl = _cut(payload, conn)
-        version = _save(project_id, edl, conn)
+        ops = payload.get("ops")
+        edl = _edit(payload, conn) if ops else _cut(payload, conn)
+        version = _save(project_id, edl, ops, conn)
         ready = conn.execute(
             "select count(*) from renders where edit_version_id = %s and status = 'done'",
             (version,),
         ).fetchone()
         if ready != (2,):
             _render(project_id, reel, version, edl, conn, storage)
-    except (TooLittleMedia, BadFile) as error:  # Trying again won't help.
+    except (TooLittleMedia, BadEdit, BadFile) as error:  # Trying again won't help.
         log.warning("reel for project %s can't be made: %r", project_id, error)
-        reason = "too_little_media" if isinstance(error, TooLittleMedia) else str(error)
+        codes = {TooLittleMedia: "too_little_media", BadEdit: "bad_edit"}
+        reason = codes.get(type(error)) or str(error)
         conn.execute(
             "update projects set status = 'failed', error = %s where id = %s and wanted_reel = %s",
             (reason, project_id, reel),
@@ -86,7 +91,30 @@ def _cut(payload: dict[str, Any], conn: Connection[Any]) -> EDL:
     return simple_cut(moments, music, window, song["audio_key"], song["cuts"] or (), keep)
 
 
-def _save(project_id: str, edl: EDL, conn: Connection[Any]) -> UUID:
+def _edit(payload: dict[str, Any], conn: Connection[Any]) -> EDL:
+    """The version the user looked at, with their changes."""
+    found = conn.execute(
+        "select v.edl, a.energy from edit_versions v, music_analyses a"
+        " where v.id = %s and v.project_id = %s and a.sha256 = %s",
+        (payload["version"], payload["project_id"], payload["song"]["sha256"]),
+    ).fetchone()
+    if not found:
+        raise LookupError("the reel or its song was deleted")
+    edl, hits = found
+    files = conn.execute(
+        "select id, duration_s::float from media_items"
+        " where project_id = %s and status = 'ingested'",
+        (payload["project_id"],),
+    ).fetchall()
+    return apply_edits(
+        EDL.model_validate(edl),
+        EditOps.model_validate(payload["ops"]),
+        {str(id): length for id, length in files},
+        [hit["time_s"] for hit in hits],
+    )
+
+
+def _save(project_id: str, edl: EDL, ops: list[Any] | None, conn: Connection[Any]) -> UUID:
     """Returns the version with this cut. The same cut is stored once."""
     content = Jsonb(edl.model_dump(mode="json"))
     with conn.transaction():
@@ -99,11 +127,14 @@ def _save(project_id: str, edl: EDL, conn: Connection[Any]) -> UUID:
             row
             or conn.execute(
                 "insert into edit_versions"
-                "  (project_id, version_no, parent_id, edl, solver_version, seed, created_by)"
+                "  (project_id, version_no, parent_id, edl, ops, solver_version, seed, created_by)"
                 " select p.id, 1 + (select count(*) from edit_versions where project_id = p.id),"
-                "  p.current_version_id, %s, %s, 0, 'system' from projects p where p.id = %s"
+                "  p.current_version_id, %s, %s, %s, 0, %s from projects p where p.id = %s"
                 " returning id",
-                (content, SOLVER_VERSION, project_id),
+                (
+                    *(content, Jsonb(ops or []), EDIT_VERSION if ops else SOLVER_VERSION),
+                    *("user" if ops else "system", project_id),
+                ),
             ).fetchone()
         )
         if not row:

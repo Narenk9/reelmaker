@@ -133,6 +133,12 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Implement as in the sketch for the owner, on laptop and phone sizes
 - [ ] The owner approves the look and the wording
 
+### Slice 9f: Change single shots
+**Files:** `domain/edit_ops.py`, `engine/edit.py`, `supabase/migrations/20270102400000_edit_reel.sql`, `apps/web/src/lib/shots.ts`, `components/shot-editor.tsx`
+- [x] Tests: each op changes only its neighbours; any ops keep the rules of a reel; the preview and the worker agree; another user can't change a reel; only the changed shot is rendered again
+- [x] Implement as in [ADR-0036](../adr/0036-change-single-shots.md)
+- [ ] The owner tries it on the real trip
+
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`

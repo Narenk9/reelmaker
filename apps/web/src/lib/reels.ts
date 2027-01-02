@@ -8,6 +8,10 @@ const PROBLEMS: Record<string, string> = {
   no_song: "Your song isn't ready yet.",
   no_media: "Add some photos or videos first.",
   all_left_out: "You left out every photo and video. Tick at least one.",
+  reel_changed: "Your reel changed in the meantime. Please try again.",
+  song_changed:
+    "You chose another song since. Make a new reel in the Check step first.",
+  bad_edit: "We couldn't make one of your changes. Your reel is as it was.",
   too_little_media:
     "There wasn't enough for a reel last time. Add a few more photos or videos, then try again.",
 };
