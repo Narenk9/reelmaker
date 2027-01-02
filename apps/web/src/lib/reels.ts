@@ -2,6 +2,7 @@
 const PROBLEMS: Record<string, string> = {
   still_preparing:
     "Your files are still being prepared. You can make your reel after that.",
+  add_song: "Add a song first.",
   no_song: "Your song isn't ready yet.",
   no_media: "Add some photos or videos first.",
   too_little_media:

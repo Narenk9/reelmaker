@@ -56,7 +56,9 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     : !statuses.includes("ingested")
       ? "no_media"
       : song?.status !== "analyzed"
-        ? "no_song"
+        ? song?.status === "uploaded"
+          ? "no_song"
+          : "add_song"
         : null;
 
   const samePart =

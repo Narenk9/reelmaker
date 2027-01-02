@@ -59,7 +59,7 @@ flowchart LR
 - The `jobs` table in Postgres is the queue (`SELECT … FOR UPDATE SKIP LOCKED`). Each job has an `idempotency_key`, `attempts`, `run_after` (backoff) and `status`. Ingest gets 5 attempts, waiting at least 30 s, 1, 2 and 4 min. Delivery is at least once.
 - An API route inserts a job, then **triggers** a worker (Modal spawn) if none is draining. Workers drain the queue and exit.
 - A **sweeper** (scheduled every 5 min) re-queues stale locks (a running job refreshes its lock every minute, and is stale after 5), ends exhausted jobs as `dead` (view `dead_letters`), starts a worker if a waiting job is due, and triggers retention and cleanup.
-- Progress events go to a `project_events` table → **Supabase Realtime** → UI.
+- Progress events go to a `project_events` table → **Supabase Realtime** → UI. M1 asks every 3 seconds instead, as proposed in [ADR-0032](adr/0032-progress-by-asking.md).
 
 ## 3. Key flows
 
