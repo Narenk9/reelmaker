@@ -99,6 +99,7 @@ def test_a_trip_becomes_two_videos(db: Db, storage: MemoryStorage) -> None:
         assert size == len(storage.files[key])
         assert storage.types[key] == "video/mp4"
     assert len(stored(storage, "segments")) == len(edl["slots"])
+    assert one(db, "select progress from projects") == (90,)
 
 
 def test_the_users_cuts_are_used_and_the_rest_is_reused(db: Db, storage: MemoryStorage) -> None:
@@ -178,7 +179,8 @@ def test_only_the_last_reel_asked_for_counts(
     assert job
     reel.make_reel(job.payload, db, storage)
     queue.succeed(job)
-    assert one(db, "select status, current_version_id from projects") == ("exporting", None)
+    found = one(db, "select status, current_version_id, progress from projects")
+    assert found == ("exporting", None, 0), "the new one starts from the beginning"
     runner.drain(db, storage, "w1")
     edl = one(
         db, "select v.edl from projects p join edit_versions v on v.id = p.current_version_id"

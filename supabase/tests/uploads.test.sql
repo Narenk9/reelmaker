@@ -66,6 +66,15 @@ select throws_ok($$select finish_upload(id) from media_items where filename = 'a
   'an upload is finished only once');
 select throws_ok($$select remove_upload(id) from media_items where filename = 'a.jpg'$$, 'P0001', 'not_found',
   'a finished file is not removed this way');
+reset role;
+update media_items set status = 'skipped', error = 'broken' where filename = 'a.jpg';
+set local role authenticated;
+select set_config('media.id', (select id::text from media_items where filename = 'a.jpg'), true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+select throws_ok($$select remove_upload(current_setting('media.id')::uuid)$$, 'P0001', 'not_found',
+  'another user cannot remove a file that could not be used');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select lives_ok($$select remove_upload(current_setting('media.id')::uuid)$$, 'its owner can');
 select throws_ok($$update media_items set original_key = 'x'$$, '42501', null, 'clients cannot change media rows');
 
 select set_config('media.id', (select id::text from media_items where filename = '../../x'), true);

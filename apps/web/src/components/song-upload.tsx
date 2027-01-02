@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { finishSong, startSong } from "@/app/projects/actions";
 import { cutsState, type Song, songProblem, songState } from "@/lib/songs";
 
@@ -62,12 +62,6 @@ export function SongUpload({
   const [replacing, setReplacing] = useState(false);
   const working = song?.status === "uploaded";
   const usable = working || song?.status === "analyzed";
-
-  useEffect(() => {
-    if (!working) return;
-    const timer = setInterval(() => router.refresh(), 3000);
-    return () => clearInterval(timer);
-  }, [working, router]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

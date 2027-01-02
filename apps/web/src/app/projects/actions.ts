@@ -34,7 +34,7 @@ export async function addFiles(
   return data;
 }
 
-/** Takes an unfinished file off the list. Returns whether it is gone. */
+/** Takes a file that is unfinished or can't be used off the list. Returns whether it is gone. */
 export async function removeFile(media: string): Promise<boolean> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("remove_upload", { media });
@@ -135,4 +135,16 @@ export async function chooseCuts(
   }
   revalidatePath(`/projects/${project}`);
   return "saved";
+}
+
+const REEL_PROBLEMS = ["still_preparing", "no_song", "no_media"];
+
+/** Asks for the reel. Returns the code of a problem, if any. */
+export async function makeReel(project: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("make_reel", { project });
+  revalidatePath(`/projects/${project}`);
+  if (!error) return null;
+  if (REEL_PROBLEMS.includes(error.message)) return error.message;
+  throw new Error("Could not ask for the reel", { cause: error });
 }
