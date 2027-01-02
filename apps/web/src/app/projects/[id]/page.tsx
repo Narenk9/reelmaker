@@ -13,6 +13,7 @@ import type { SongHits } from "@/lib/cuts";
 import { fileState, type Picture } from "@/lib/files";
 import { UUID } from "@/lib/projects";
 import { leftOut } from "@/lib/reels";
+import type { ReelHits } from "@/lib/reels";
 import type { Shot } from "@/lib/shots";
 import { clock, type SongParts } from "@/lib/songs";
 import { signRead } from "@/lib/storage/sign";
@@ -26,7 +27,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     supabase
       .from("projects")
       .select(
-        "title, status, error, progress, import, version:current_version_id",
+        "title, status, error, progress, import, version:current_version_id, known:reel_files",
       )
       .eq("id", id)
       .neq("status", "deleted")
@@ -65,7 +66,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
           )
           .eq("id", version)
           .single(),
-        supabase.rpc("reel_hits", { version }),
+        supabase.rpc("reel_beats", { version }),
       ])
     : [null, null];
   const unread = reel?.error ?? reelHits?.error;
@@ -77,6 +78,12 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
 
   const files = media.data!;
   const statuses = files.map((file) => file.status as string);
+  const known = project.data.known as string[] | null;
+  const inReel = new Set(
+    ((reel?.data?.slots ?? []) as unknown as Shot[]).map(
+      (slot) => slot.media_id,
+    ),
+  );
   const pictures: Picture[] = files
     .filter((file) => file.status === "ingested")
     .map(({ id, filename, kind, seconds, left_out }) => ({
@@ -84,6 +91,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
       name: filename,
       seconds: kind === "video" ? Number(seconds) : null,
       leftOut: left_out,
+      isNew: !!known && !known.includes(id) && !inReel.has(id),
     }));
   const chosen = pictures.filter((picture) => !picture.leftOut);
   const isPreparing = statuses.includes("uploaded");
@@ -196,7 +204,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
             projectId={id}
             pictures={pictures}
             slots={reel.data.slots as unknown as Shot[]}
-            hits={reelHits!.data as number[] | null}
+            hits={reelHits!.data as ReelHits | null}
             making={status === "exporting"}
             reel={{
               version,

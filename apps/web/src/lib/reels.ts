@@ -53,6 +53,9 @@ export function leftOut(statuses: string[]): string | null {
 }
 
 /** ADR-0029: a full reel ends on a downbeat, so up to a bar or so before its part of the song. */
+/** Where a cut may be in a reel, in seconds in its song. */
+export type ReelHits = { hits: number[]; downbeats: number[] };
+
 export const isShort = ({ duration, part }: Reel) => part - duration > 5;
 
 /** A name that every phone and computer can store. */

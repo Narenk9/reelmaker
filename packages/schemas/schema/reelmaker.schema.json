@@ -91,6 +91,7 @@
       "items": {
         "discriminator": {
           "mapping": {
+            "insert_slot": "#/$defs/InsertSlot",
             "move_slot": "#/$defs/MoveSlot",
             "replace_slot": "#/$defs/ReplaceSlot",
             "resize_slot": "#/$defs/ResizeSlot"
@@ -106,11 +107,63 @@
           },
           {
             "$ref": "#/$defs/MoveSlot"
+          },
+          {
+            "$ref": "#/$defs/InsertSlot"
           }
         ]
       },
       "title": "EditOps",
       "type": "array"
+    },
+    "InsertSlot": {
+      "additionalProperties": false,
+      "description": "Puts another photo or video between two shots. Those after it move on by one place. The\nreel gets longer up to a minute, and after that its last shot drops out.",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The slot that comes after it, or null for the end",
+          "title": "Before"
+        },
+        "media_id": {
+          "minLength": 1,
+          "title": "Media Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "insert_slot",
+          "title": "Op",
+          "type": "string"
+        },
+        "slot": {
+          "description": "A new id",
+          "minLength": 1,
+          "title": "Slot",
+          "type": "string"
+        },
+        "src_in": {
+          "description": "0 for photos",
+          "minimum": 0,
+          "title": "Src In",
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "slot",
+        "media_id",
+        "src_in",
+        "before"
+      ],
+      "title": "InsertSlot",
+      "type": "object"
     },
     "MoveSlot": {
       "additionalProperties": false,

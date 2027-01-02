@@ -8,8 +8,14 @@ from collections.abc import Collection, Mapping
 from itertools import pairwise
 from math import floor
 
-from reelmaker_worker.domain.edit_ops import EditOps, MoveSlot, ReplaceSlot, ResizeSlot
-from reelmaker_worker.domain.edl import EDL, FPS, ROUNDING_S, Slot
+from reelmaker_worker.domain.edit_ops import (
+    EditOps,
+    InsertSlot,
+    MoveSlot,
+    ReplaceSlot,
+    ResizeSlot,
+)
+from reelmaker_worker.domain.edl import EDL, FPS, MAX_REEL_S, ROUNDING_S, Slot
 from reelmaker_worker.engine.simple_cut import MAX_SLOT, MIN_SLOT
 
 
@@ -18,15 +24,25 @@ class BadEdit(Exception):
 
 
 def apply_edits(
-    edl: EDL, ops: EditOps, lengths: Mapping[str, float | None], hits: Collection[float]
+    edl: EDL,
+    ops: EditOps,
+    lengths: Mapping[str, float | None],
+    hits: Collection[float],
+    downbeats: Collection[float] = (),
 ) -> EDL:
-    """`lengths` has the seconds of each video, and None for a photo. `hits` are in the song."""
+    """`lengths` has the seconds of each video, and None for a photo. `hits` are in the song, and
+    `downbeats` are those on which a longer reel should end."""
     slots = list(edl.slots)
     allowed = {_frame(hit - edl.music.start_s) for hit in hits}
+    endings = {_frame(hit - edl.music.start_s) for hit in downbeats}
     # Where each video should start. A move into a longer place may show it from earlier, but
     # the next move starts from this again.
     wanted = {slot.id: slot.src_in for slot in slots}
     for op in ops.root:
+        if isinstance(op, InsertSlot):
+            slots = _insert(slots, op, lengths, allowed, endings, wanted)
+            _check(slots)
+            continue
         at = next((n for n, slot in enumerate(slots) if slot.id == op.slot), None)
         if at is None:
             raise BadEdit(f"no slot {op.slot}")
@@ -39,9 +55,17 @@ def apply_edits(
             slots = _resize(slots, at, op, lengths, allowed)
         if not isinstance(op, MoveSlot):
             wanted |= {slot.id: slot.src_in for slot in slots if slot not in before}
-        if any(a.media_id == b.media_id and not a.src_out for a, b in pairwise(slots)):
-            raise BadEdit("the same photo twice in a row")
-    return edl.model_copy(update={"slots": slots})
+        _check(slots)
+    duration = slots[-1].end
+    music = edl.music
+    if duration != edl.duration:
+        music = music.model_copy(update={"end_s": round(music.start_s + duration, 6)})
+    return edl.model_copy(update={"slots": slots, "duration": duration, "music": music})
+
+
+def _check(slots: list[Slot]) -> None:
+    if any(a.media_id == b.media_id and not a.src_out for a, b in pairwise(slots)):
+        raise BadEdit("the same photo twice in a row")
 
 
 def _replace(slot: Slot, op: ReplaceSlot, lengths: Mapping[str, float | None]) -> Slot:
@@ -81,34 +105,87 @@ def _move(
     allowed: set[int],
     wanted: Mapping[str, float],
 ) -> list[Slot]:
-    """The cuts stay where they are, so that the reel keeps its rhythm, and only the pictures
-    move. If one wouldn't fit or would repeat a part of its video, or a place is longer than
-    usual because the user made it so, each shot takes its length along, and the cuts go to the
-    nearest hits."""
     others = [*slots[:at], *slots[at + 1 :]]
-    to = next((n for n, s in enumerate(others) if s.id == op.before), None)
-    if op.before is None:
-        to = len(others)
-    if to is None or to == at:
+    to = _position(others, op.before)
+    if to == at:
         raise BadEdit("no other place")
     first, last = min(at, to), max(at, to) + 1
     order = [*others[:to], slots[at], *others[to:]][first:last]
     cuts = [_frame(slots[first].start), *(_frame(s.end) for s in slots[first:last])]
+    return _arrange(slots[:first], order, slots[last:], cuts, lengths, allowed, wanted)
+
+
+def _insert(
+    slots: list[Slot],
+    op: InsertSlot,
+    lengths: Mapping[str, float | None],
+    allowed: set[int],
+    endings: set[int],
+    wanted: dict[str, float],
+) -> list[Slot]:
+    if op.media_id not in lengths or any(slot.id == op.slot for slot in slots):
+        raise BadEdit("no such file, or the id is taken")
+    to = _position(slots, op.before)
+    reel_end = _frame(slots[-1].end)
+    longest = min(reel_end + MAX_SLOT, int(MAX_REEL_S * FPS))
+    # Where the longer reel could end: the latest downbeat, or else the latest hit.
+    ends = [hit for hit in allowed if reel_end + MIN_SLOT <= hit <= longest]
+    ends.sort(key=lambda hit: (hit in endings, hit), reverse=True)
+    rest = slots
+    if not ends:
+        to, rest = min(to, len(slots) - 1), slots[:-1]
+    place = slots[min(to, len(slots) - 1)]
+    end = min(place.end, place.start + MAX_SLOT / FPS)
+    new = Slot(id=op.slot, media_id=op.media_id, start=place.start, end=end, src_in=0, src_out=0)
+    wanted[op.slot] = op.src_in
+    cuts = [*(_frame(s.start) for s in slots[to:]), reel_end]
+    for more in [[end] for end in ends] or [[]]:
+        try:
+            order = [new, *rest[to:]]
+            return _arrange(slots[:to], order, [], [*cuts, *more], lengths, allowed, wanted)
+        except BadEdit:
+            pass
+    raise BadEdit("it doesn't fit")
+
+
+def _position(slots: list[Slot], before: str | None) -> int:
+    if before is None:
+        return len(slots)
+    at = next((n for n, slot in enumerate(slots) if slot.id == before), None)
+    if at is None:
+        raise BadEdit(f"no slot {before}")
+    return at
+
+
+def _arrange(
+    before: list[Slot],
+    order: list[Slot],
+    after: list[Slot],
+    cuts: list[int],
+    lengths: Mapping[str, float | None],
+    allowed: set[int],
+    wanted: Mapping[str, float],
+) -> list[Slot]:
+    """Shows `order` between `cuts`. These stay where they are, so that the reel keeps its
+    rhythm, and only the pictures move. If one wouldn't fit or would repeat a part of its video,
+    or a place is longer than usual because the user made it so, each shot takes its length
+    along, and the cuts go to the nearest hits."""
 
     def fill(cuts: list[int]) -> list[Slot]:
-        return [
+        shown = [
             _show(slot, a, b, slot.media_id, wanted[slot.id], lengths)
             for slot, (a, b) in zip(order, pairwise(cuts), strict=True)
         ]
+        return [*before, *shown, *after]
 
     if all(b - a <= MAX_SLOT for a, b in pairwise(cuts)):
         try:
-            moved = [*slots[:first], *fill(cuts), *slots[last:]]
-            if not any(map(_repeats, moved, moved[1:])):
-                return moved
+            same = fill(cuts)
+            if not any(map(_repeats, same, same[1:])):
+                return same
         except BadEdit:
             pass
-    points = sorted(allowed | {_frame(s.end) for s in slots})
+    points = sorted(allowed | set(cuts))
     new, target = [cuts[0]], cuts[0]
     for n, slot in enumerate(order[:-1], 1):
         target += _frame(slot.end) - _frame(slot.start)
@@ -119,7 +196,7 @@ def _move(
         if not near:
             raise BadEdit("no hit to cut on")
         new.append(min(near, key=lambda point: abs(point - target)))
-    return [*slots[:first], *fill([*new, cuts[-1]]), *slots[last:]]
+    return fill([*new, cuts[-1]])
 
 
 def _repeats(a: Slot, b: Slot) -> bool:

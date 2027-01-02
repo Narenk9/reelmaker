@@ -111,6 +111,7 @@ def _edit(payload: dict[str, Any], conn: Connection[Any]) -> EDL:
         EditOps.model_validate(payload["ops"]),
         {str(id): length for id, length in files},
         [hit["time_s"] for hit in hits],
+        [hit["time_s"] for hit in hits if hit["kind"] == "downbeat"],
     )
 
 

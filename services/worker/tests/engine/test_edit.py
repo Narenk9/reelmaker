@@ -23,23 +23,23 @@ def reel() -> EDL:
     return EDL(schema="edl@1", duration=duration, music=music, slots=slots)
 
 
-def edit(ops: list[dict[str, Any]], lengths: dict[str, float] | None = None) -> EDL:
-    known = SHARED["lengths"] | (lengths or {})
-    done = apply_edits(reel(), EditOps.model_validate(ops), known, SHARED["hits"])
+def edit(ops: list[dict[str, Any]], case: dict[str, Any] | None = None) -> EDL:
+    case = case or {}
+    known = SHARED["lengths"] | case.get("lengths", {})
+    hits = [*SHARED["hits"], *case.get("hits", [])]
+    downbeats = case.get("downbeats", [])
+    done = apply_edits(reel(), EditOps.model_validate(ops), known, hits, downbeats)
     return EDL.model_validate(done.model_dump(by_alias=True))
 
 
 @pytest.mark.parametrize("case", SHARED["cases"], ids=lambda case: case["name"])
 def test_a_change_touches_only_its_neighbours(case: dict[str, Any]) -> None:
-    lengths = case.get("lengths")
     if "result" not in case and case["changed"] is None:
         with pytest.raises(BadEdit):
-            edit(case["ops"])
+            edit(case["ops"], case)
         return
     rows = case.get("result") or [case["changed"].get(row[0], row) for row in SHARED["slots"]]
-    found = [
-        [getattr(slot, field) for field in FIELDS] for slot in edit(case["ops"], lengths).slots
-    ]
+    found = [[getattr(slot, field) for field in FIELDS] for slot in edit(case["ops"], case).slots]
     assert found == [row for row in rows if row]
 
 
@@ -62,6 +62,15 @@ ONE = st.one_of(
     ),
     st.fixed_dictionaries(
         {"op": st.just("move_slot"), "slot": ID, "before": st.one_of(st.none(), ID)}
+    ),
+    st.fixed_dictionaries(
+        {
+            "op": st.just("insert_slot"),
+            "slot": st.sampled_from(["n1", "n2"]),
+            "media_id": st.sampled_from(list(SHARED["lengths"])),
+            "src_in": st.floats(0, 9),
+            "before": st.one_of(st.none(), ID),
+        }
     ),
 )
 

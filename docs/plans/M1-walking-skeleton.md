@@ -138,6 +138,7 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Tests: each op changes only its neighbours; any ops keep the rules of a reel; the preview and the worker agree; another user can't change a reel; only the changed shot is rendered again
 - [x] Implement as in [ADR-0036](../adr/0036-change-single-shots.md)
 - [x] Drag and drop to another place, with buttons as the other way to do it
+- [x] Put files that came later between two shots, without losing changes (ADR-0037)
 - [ ] The owner tries it on the real trip
 
 ### 10. Retention and deletion

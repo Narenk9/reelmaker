@@ -36,7 +36,20 @@ class MoveSlot(BaseModel):
     before: str | None = Field(description="The slot that comes after it, or null for the end")
 
 
-EditOp = Annotated[ReplaceSlot | ResizeSlot | MoveSlot, Field(discriminator="op")]
+class InsertSlot(BaseModel):
+    """Puts another photo or video between two shots. Those after it move on by one place. The
+    reel gets longer up to a minute, and after that its last shot drops out."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    op: Literal["insert_slot"]
+    slot: str = Field(min_length=1, description="A new id")
+    media_id: str = Field(min_length=1)
+    src_in: float = Field(ge=0, description="0 for photos")
+    before: str | None = Field(description="The slot that comes after it, or null for the end")
+
+
+EditOp = Annotated[ReplaceSlot | ResizeSlot | MoveSlot | InsertSlot, Field(discriminator="op")]
 
 
 class EditOps(RootModel[list[EditOp]]):

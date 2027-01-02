@@ -6,7 +6,7 @@
  * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
  * via the `definition` "EditOps".
  */
-export type EditOps = (ReplaceSlot | ResizeSlot | MoveSlot)[];
+export type EditOps = (ReplaceSlot | ResizeSlot | MoveSlot | InsertSlot)[];
 
 export interface ReelmakerSchemas {
   [k: string]: unknown;
@@ -114,4 +114,27 @@ export interface MoveSlot {
   before: string | null;
   op: "move_slot";
   slot: string;
+}
+/**
+ * Puts another photo or video between two shots. Those after it move on by one place. The
+ * reel gets longer up to a minute, and after that its last shot drops out.
+ *
+ * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
+ * via the `definition` "InsertSlot".
+ */
+export interface InsertSlot {
+  /**
+   * The slot that comes after it, or null for the end
+   */
+  before: string | null;
+  media_id: string;
+  op: "insert_slot";
+  /**
+   * A new id
+   */
+  slot: string;
+  /**
+   * 0 for photos
+   */
+  src_in: number;
 }

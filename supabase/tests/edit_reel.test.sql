@@ -9,7 +9,7 @@ insert into auth.users (id, email, email_confirmed_at) values
 insert into projects (id, owner_id, title, status)
   values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'T', 'done');
 insert into music_analyses (sha256, bpm, beats, downbeats, sections, energy, candidate_windows)
-  values ('edit', 120, '[]', '[]', '[]', '[{"time_s":9.5},{"time_s":10},{"time_s":15.5},{"time_s":21}]', '[]');
+  values ('edit', 120, '[]', '[]', '[]', '[{"time_s":9.5},{"time_s":10},{"time_s":15.5,"kind":"downbeat"},{"time_s":69},{"time_s":71}]', '[]');
 insert into audio_sources (project_id, kind, audio_key, sha256, status, window_start_s)
   values ('10000000-0000-0000-0000-000000000001', 'platform_sync', 'k', 'edit', 'analyzed', 30);
 insert into edit_versions (id, project_id, version_no, edl, solver_version, seed, created_by)
@@ -30,11 +30,11 @@ select is(has_function_privilege('anon', 'edit_reel(uuid,uuid,jsonb)', 'execute'
   'a visitor cannot change reels');
 select pg_temp.act_as('b');
 select throws_ok($$select pg_temp.edit(2, '[1]')$$, 'P0001', 'not_found', 'nor can another user');
-select is(reel_hits('30000000-0000-0000-0000-000000000002'), null, 'or see its hits');
+select is(reel_beats('30000000-0000-0000-0000-000000000002'), null, 'or see its hits');
 
 select pg_temp.act_as('a');
-select is(reel_hits('30000000-0000-0000-0000-000000000002'), '[10, 15.5]',
-  'the hits are those under the reel, also after another part was chosen');
+select is(reel_beats('30000000-0000-0000-0000-000000000002'), '{"hits": [10, 15.5, 69], "downbeats": [15.5]}',
+  'the hits are those of a minute from its start, also after another part was chosen');
 select throws_ok($$select pg_temp.edit(1, '[1]')$$, 'P0001', 'reel_changed',
   'changes are for the reel that is shown now');
 select throws_ok($$select pg_temp.edit(2, '[]')$$, 'P0001', 'bad_edit', 'there must be a change');
@@ -51,7 +51,7 @@ update audio_sources set audio_key = 'other';
 select pg_temp.act_as('a');
 select throws_ok($$select pg_temp.edit(2, '[1]')$$, 'P0001', 'song_changed',
   'the song of the reel must still be there');
-select is(reel_hits('30000000-0000-0000-0000-000000000002'), null, 'for its hits too');
+select is(reel_beats('30000000-0000-0000-0000-000000000002'), null, 'for its hits too');
 
 select * from finish();
 rollback;

@@ -5,6 +5,7 @@ import {
   type EditOp,
   fillGaps,
   hitFrames,
+  insertAt,
   moveTo,
   othersFor,
   type Shot,
@@ -30,6 +31,8 @@ const shared = JSON.parse(
     changed?: Record<string, Row | null> | null;
     result?: Row[];
     lengths?: Record<string, number>;
+    hits?: number[];
+    downbeats?: number[];
   }[];
 };
 const shot = ([id, media_id, start, end, src_in, src_out]: Row): Shot => ({
@@ -41,8 +44,10 @@ const hits = hitFrames(shared.hits, shared.start);
 
 test.each(shared.cases)(
   "the preview is what the worker makes: $name",
-  ({ ops, changed, result, lengths: other }) => {
+  ({ ops, changed, result, lengths: other, ...more }) => {
     const known = new Map([...lengths, ...Object.entries(other ?? {})]);
+    const all = [...shared.hits, ...(more.hits ?? [])];
+    const hits = hitFrames(all, shared.start, more.downbeats);
     let shots: Shot[] | null = reel;
     for (const op of ops) shots = shots && applyOp(shots, op, known, hits);
     const plain = shots?.map((one) => ({ ...one, wanted: undefined })) ?? null;
@@ -155,4 +160,16 @@ test("a file can still be taken back after another shot was moved past it", () =
   const shown = applyOp(reel, fills[0]!, known, hits)!;
   const op = moveTo(shown, "s4", 0);
   expect(withFills(shown, reel, op, fills, known, hits)).toEqual([op]);
+});
+
+test("a file is put where it is dropped, with its middle", () => {
+  const late = picture("v1", 8);
+  expect(insertAt(reel, "n1", late, 0)).toEqual({
+    op: "insert_slot",
+    slot: "n1",
+    media_id: "v1",
+    src_in: 5.75, // The middle of 4.5 to 8, as the rest is in the reel.
+    before: "s1",
+  });
+  expect(insertAt(reel, "n1", late, 5)).toMatchObject({ before: null });
 });

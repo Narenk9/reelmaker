@@ -13,7 +13,13 @@ import { useSteps } from "@/components/steps";
 import type { Picture } from "@/lib/files";
 import type { Shot } from "@/lib/shots";
 import { CHECK, CUTS, FILES, REEL, SONG } from "@/lib/steps";
-import { isShort, type Reel, reelProblem, reelUrl } from "@/lib/reels";
+import {
+  isShort,
+  type Reel,
+  type ReelHits,
+  reelProblem,
+  reelUrl,
+} from "@/lib/reels";
 import { clock, type Song } from "@/lib/songs";
 
 /** Asks for the reel, and then shows the step with its progress. */
@@ -61,9 +67,10 @@ export function CheckAndMake({
   /** Whether the user changed single shots of the reel. */
   edited: boolean;
 }) {
-  const { saving, unmade } = useSteps();
+  const { go, saving, unmade } = useSteps();
   const { ask, asking, failed } = useMake(projectId);
   const part = song?.status === "analyzed" && song.start !== null;
+  const late = hasReel ? pictures.filter((one) => one.isNew).length : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -139,8 +146,26 @@ export function CheckAndMake({
             {(failed || status === "failed") && (
               <p role="alert">{reelProblem(failed ? null : error)}</p>
             )}
+            {late > 0 && (
+              <div className="card flex w-full flex-col items-center gap-3">
+                <p>
+                  <b>
+                    You added {late} {late === 1 ? "file" : "files"} since your
+                    reel.
+                  </b>{" "}
+                  Put them where you want in <b>Your reel</b>. Everything else
+                  stays as it is.
+                </p>
+                <button
+                  className="btn-main min-h-16 px-12 text-xl"
+                  onClick={() => go(REEL)}
+                >
+                  Go to your reel
+                </button>
+              </div>
+            )}
             <button
-              className="btn-main min-h-16 px-12 text-xl"
+              className={late ? "btn" : "btn-main min-h-16 px-12 text-xl"}
               disabled={asking || saving || !!notReady}
               onClick={ask}
             >
@@ -205,7 +230,7 @@ export function FinishedReel({
   reel: Reel;
   slots: Shot[];
   /** Where a cut may be, in seconds in the song. Null if the song was replaced since. */
-  hits: number[] | null;
+  hits: ReelHits | null;
   /** All of the project, in the order they were taken. */
   pictures: Picture[];
   making: boolean;
@@ -228,7 +253,8 @@ export function FinishedReel({
         {isShort(reel) && (
           <p>
             Your reel is {clock(duration)} long, because there wasn&apos;t
-            enough to fill a minute. Add more photos or videos for a longer one.
+            enough to fill a minute. Put in more photos or videos below for a
+            longer one.
           </p>
         )}
         <details className="card">

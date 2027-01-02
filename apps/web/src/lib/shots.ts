@@ -20,6 +20,7 @@ export type EditOp = EditOps[number];
 const FPS = 30;
 const MIN_FRAMES = 10;
 const MAX_PHOTO_FRAMES = 61;
+const MAX_REEL_FRAMES = 60 * FPS;
 const frame = (seconds: number) => Math.floor(seconds * FPS + 0.5);
 const round = (seconds: number) => Math.round(seconds * 1e6) / 1e6;
 
@@ -28,17 +29,33 @@ export type Lengths = Map<string, number | null>;
 export const lengthsOf = (pictures: Picture[]): Lengths =>
   new Map(pictures.map(({ id, seconds }) => [id, seconds]));
 
-/** The frames in the reel where a hit of the song allows a cut. */
-export const hitFrames = (hits: number[], start: number) =>
-  new Set(hits.map((hit) => frame(hit - start)));
+/** The frames in the reel where a hit of the song allows a cut, and whether it's a downbeat. */
+export type Hits = Map<number, boolean>;
+export function hitFrames(
+  hits: number[],
+  start: number,
+  downbeats: number[] = [],
+): Hits {
+  const strong = new Set(downbeats);
+  const frames: Hits = new Map();
+  for (const hit of hits) {
+    const at = frame(hit - start);
+    frames.set(at, strong.has(hit) || !!frames.get(at));
+  }
+  return frames;
+}
 
 /** The shots after a change, or null if it doesn't fit. */
 export function applyOp(
   shots: Shot[],
   op: EditOp,
   lengths: Lengths,
-  hits: Set<number>,
+  hits: Hits,
 ): Shot[] | null {
+  if (op.op === "insert_slot") {
+    const after = insert(shots, op, lengths, hits);
+    return after && check(after);
+  }
   const at = shots.findIndex(({ id }) => id === op.slot);
   const shot = shots[at];
   if (!shot) return null;
@@ -85,61 +102,103 @@ const longestPhoto = (shot: Shot) =>
     ? MAX_PHOTO_FRAMES
     : Math.max(MAX_PHOTO_FRAMES, frame(shot.end) - frame(shot.start));
 
-/**
- * The cuts stay where they are, so that the reel keeps its rhythm, and only the pictures move.
- * If one wouldn't fit or would repeat a part of its video, or a place is longer than usual
- * because the user made it so, each shot takes its length along, and the cuts go to the
- * nearest hits.
- */
 function move(
   shots: Shot[],
   at: number,
   before: string | null,
   lengths: Lengths,
-  hits: Set<number>,
+  hits: Hits,
 ): Shot[] | null {
   const others = shots.filter((_, n) => n !== at);
-  const to =
-    before === null
-      ? others.length
-      : others.findIndex(({ id }) => id === before);
+  const to = positionOf(others, before);
   if (to < 0 || to === at) return null;
   const [first, last] = [Math.min(at, to), Math.max(at, to) + 1];
-  const order = [...others.slice(0, to), shots[at]!, ...others.slice(to)].slice(
-    first,
-    last,
-  );
+  const order = [...others.slice(0, to), shots[at]!, ...others.slice(to)];
   const places = shots.slice(first, last);
-  const cuts = [
-    frame(places[0]!.start),
-    ...places.map(({ end }) => frame(end)),
-  ];
+  return arrange(
+    shots.slice(0, first),
+    order.slice(first, last),
+    shots.slice(last),
+    [frame(places[0]!.start), ...places.map(({ end }) => frame(end))],
+    lengths,
+    hits,
+  );
+}
+
+function insert(
+  shots: Shot[],
+  op: EditOp & { op: "insert_slot" },
+  lengths: Lengths,
+  hits: Hits,
+): Shot[] | null {
+  let to = positionOf(shots, op.before);
+  if (to < 0 || shots.some(({ id }) => id === op.slot)) return null;
+  const reelEnd = frame(shots.at(-1)!.end);
+  const longest = Math.min(reelEnd + MAX_PHOTO_FRAMES, MAX_REEL_FRAMES);
+  // Where the longer reel could end: the latest downbeat, or else the latest hit.
+  const ends = [...hits]
+    .filter(([at]) => at >= reelEnd + MIN_FRAMES && at <= longest)
+    .sort(([a, x], [b, y]) => Number(y) - Number(x) || b - a)
+    .map(([at]) => [at]);
+  if (!ends.length) to = Math.min(to, shots.length - 1);
+  const rest = shots.slice(to, ends.length ? undefined : -1);
+  const { start, end } = shots[Math.min(to, shots.length - 1)]!;
+  const shot: Shot = {
+    id: op.slot,
+    media_id: op.media_id,
+    start,
+    end: Math.min(end, start + MAX_PHOTO_FRAMES / FPS),
+    src_in: 0,
+    src_out: 0,
+    wanted: op.src_in,
+  };
+  const cuts = [...shots.slice(to).map((one) => frame(one.start)), reelEnd];
+  for (const more of ends.length ? ends : [[]]) {
+    const all = [...cuts, ...more];
+    const order = [shot, ...rest];
+    const now = arrange(shots.slice(0, to), order, [], all, lengths, hits);
+    if (now) return now;
+  }
+  return null;
+}
+
+/** -1 if there is no such shot. */
+const positionOf = (shots: Shot[], before: string | null) =>
+  before === null ? shots.length : shots.findIndex(({ id }) => id === before);
+
+/**
+ * Shows `order` between `cuts`. These stay where they are, so that the reel keeps its rhythm,
+ * and only the pictures move. If one wouldn't fit or would repeat a part of its video, or a
+ * place is longer than usual because the user made it so, each shot takes its length along,
+ * and the cuts go to the nearest hits.
+ */
+function arrange(
+  before: Shot[],
+  order: Shot[],
+  after: Shot[],
+  cuts: number[],
+  lengths: Lengths,
+  hits: Hits,
+): Shot[] | null {
   const fill = (at: number[]) => {
-    const moved = order.map((shot, n) => {
+    const shown = order.map((shot, n) => {
       const wanted = shot.wanted ?? shot.src_in;
-      const now = show(
-        shot,
-        at[n]!,
-        at[n + 1]!,
-        shot.media_id,
-        wanted,
-        lengths,
-      );
+      const [from, to] = [at[n]!, at[n + 1]!];
+      const now = show(shot, from, to, shot.media_id, wanted, lengths);
       return now && { ...now, wanted };
     });
-    return moved.every((shot) => shot !== null)
-      ? [...shots.slice(0, first), ...moved, ...shots.slice(last)]
+    return shown.every((shot) => shot !== null)
+      ? [...before, ...shown, ...after]
       : null;
   };
 
-  const usual = places.every(
-    ({ start, end }) => frame(end) - frame(start) <= MAX_PHOTO_FRAMES,
+  const usual = cuts.every(
+    (cut, n) => !n || cut - cuts[n - 1]! <= MAX_PHOTO_FRAMES,
   );
   const same = usual && fill(cuts);
   if (same && !same.some((shot, n) => n && repeats(same[n - 1]!, shot)))
     return same;
-  const points = [...new Set([...hits, ...shots.map(({ end }) => frame(end))])];
-  points.sort((a, b) => a - b);
+  const points = [...new Set([...hits.keys(), ...cuts])].sort((a, b) => a - b);
   const moved = [cuts[0]!];
   let target = cuts[0]!;
   for (const [n, shot] of order.slice(0, -1).entries()) {
@@ -188,6 +247,19 @@ export const moveTo = (
   before: shots.filter((shot) => shot.id !== id)[position]?.id ?? null,
 });
 
+/** Puts a file at a position in the list, from 0. `id` is a new one for its shot. */
+export function insertAt(
+  shots: Shot[],
+  id: string,
+  file: Picture,
+  position: number,
+): EditOp {
+  const place = shots[Math.min(position, shots.length - 1)]!;
+  const { src_in } = swap(shots, { ...place, id }, file);
+  const before = shots[position]?.id ?? null;
+  return { op: "insert_slot", slot: id, media_id: file.id, src_in, before };
+}
+
 function show(
   shot: Shot,
   start: number,
@@ -230,7 +302,7 @@ export function swap(
   shots: Shot[],
   shot: Shot,
   { id, seconds: length }: Picture,
-): EditOp {
+): EditOp & { op: "replace_slot" } {
   const op = { op: "replace_slot", slot: shot.id, media_id: id } as const;
   if (length === null) return { ...op, src_in: 0 };
   const shown = shots
@@ -274,7 +346,7 @@ export function stretch(
   id: string,
   longer: boolean,
   lengths: Lengths,
-  hits: Set<number>,
+  hits: Hits,
 ): { op: EditOp; shots: Shot[] } | null {
   const at = shots.findIndex((shot) => shot.id === id);
   const isLast = at === shots.length - 1;
@@ -282,7 +354,9 @@ export function stretch(
   if (!shot) return null;
   const later = longer !== isLast;
   const now = frame(shot.end);
-  const cuts = [...new Set([...hits, ...shots.map(({ end }) => frame(end))])]
+  const cuts = [
+    ...new Set([...hits.keys(), ...shots.map(({ end }) => frame(end))]),
+  ]
     .filter((cut) => (later ? cut > now : cut < now))
     .sort((a, b) => (later ? a - b : b - a));
   for (const cut of cuts) {
@@ -337,12 +411,12 @@ export function withFills(
   op: EditOp,
   fills: EditOp[],
   lengths: Lengths,
-  hits: Set<number>,
+  hits: Hits,
 ): EditOp[] {
   if (op.op === "replace_slot") return [op];
   // Then those files can still be taken back to where they were.
-  if (op.op === "move_slot" && applyOp(unfilled, op, lengths, hits))
-    return [op];
+  const keepsFiles = op.op === "move_slot" || op.op === "insert_slot";
+  if (keepsFiles && applyOp(unfilled, op, lengths, hits)) return [op];
   const after = applyOp(shots, op, lengths, hits) ?? shots;
   const same = new Set(after.filter((shot) => shots.includes(shot)));
   const untouched = new Set([...same].map(({ id }) => id));

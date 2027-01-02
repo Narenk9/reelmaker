@@ -2,7 +2,13 @@
 
 import {
   closestCenter,
+  type CollisionDetection,
   DndContext,
+  DragOverlay,
+  type DragOverEvent,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
   type DragEndEvent,
   type Modifier,
   TouchSensor,
@@ -13,9 +19,13 @@ import {
   rectSortingStrategy,
   SortableContext,
   useSortable,
+  type AnimateLayoutChanges,
+  defaultAnimateLayoutChanges,
 } from "@dnd-kit/sortable";
 import {
   type CSSProperties,
+  type ComponentProps,
+  type MouseEvent,
   type ReactNode,
   useEffect,
   useMemo,
@@ -23,19 +33,22 @@ import {
   useState,
   useTransition,
 } from "react";
+import { createPortal } from "react-dom";
 import { editReel } from "@/app/projects/actions";
 import { Icon } from "@/components/icon";
 import { MediaGrid, picture, useLeaveOut } from "@/components/media-grid";
 import { useSteps } from "@/components/steps";
 import { useLeaveWarning } from "@/components/use-leave-warning";
+import { clock } from "@/lib/songs";
 import { HOLD_MS, HoldMouseSensor } from "@/lib/hold-mouse-sensor";
 import type { Picture } from "@/lib/files";
-import { reelProblem } from "@/lib/reels";
+import { type ReelHits, reelProblem } from "@/lib/reels";
 import {
   applyOp,
   type EditOp,
   fillGaps,
   hitFrames,
+  insertAt,
   isSame,
   lengthsOf,
   moveTo,
@@ -66,6 +79,31 @@ const insideGrid: Modifier = ({
   };
 };
 
+const GAP = "gap";
+const GRID = "grid";
+const ROW = "row";
+const FILE = "file:";
+const fileOf = (id: string | number) =>
+  String(id).startsWith(FILE) ? String(id).slice(FILE.length) : null;
+
+/** A shot goes to the nearest place. A file goes where the pointer is, if that is in the grid. */
+const underPointer: CollisionDetection = (args) => {
+  const places = args.droppableContainers.filter(
+    ({ id }) => id !== GRID && id !== ROW,
+  );
+  const among = { ...args, droppableContainers: places };
+  if (!fileOf(args.active.id)) return closestCenter(among);
+  const under = pointerWithin(args).map(({ id }) => id);
+  if (!under.includes(GRID) || under.includes(ROW)) return [];
+  const on = pointerWithin(among);
+  return on.length ? on : closestCenter(among);
+};
+
+/** The cards also slide when a gap opens for a file. */
+const animateLayoutChanges: AnimateLayoutChanges = (args) =>
+  (!!args.active && !!fileOf(args.active.id)) ||
+  defaultAnimateLayoutChanges(args);
+
 /** The shots of a reel. Changes are shown at once, and made together when the user asks. */
 export function ShotEditor({
   projectId,
@@ -81,7 +119,7 @@ export function ShotEditor({
   /** Where the reel starts in the song. */
   start: number;
   slots: Shot[];
-  hits: number[];
+  hits: ReelHits;
   pictures: Picture[];
   making: boolean;
 }) {
@@ -94,6 +132,10 @@ export function ShotEditor({
   const [open, setOpen] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [noFit, setNoFit] = useState(false);
+  // A file that is dragged in: which one, and where it would go.
+  const [coming, setComing] = useState<{ id: string; at: number | null }>();
+  const [looking, setLooking] = useState<string | null>(null);
+  const fileDialog = useRef<HTMLDialogElement>(null);
   const sensors = useSensors(
     useSensor(HoldMouseSensor, { activationConstraint: { distance: 8 } }),
     // A finger holds first, because without that it scrolls.
@@ -107,7 +149,10 @@ export function ShotEditor({
   const dialog = useRef<HTMLDialogElement>(null);
 
   const lengths = useMemo(() => lengthsOf(pictures), [pictures]);
-  const frames = useMemo(() => hitFrames(hits, start), [hits, start]);
+  const frames = useMemo(
+    () => hitFrames(hits.hits, start, hits.downbeats),
+    [hits, start],
+  );
   const apply = (from: Shot[], changes: EditOp[]) =>
     changes.reduce((now, op) => applyOp(now, op, lengths, frames) ?? now, from);
   const ops = edits.flatMap((edit) => edit.ops);
@@ -131,6 +176,15 @@ export function ShotEditor({
   const shot = shots.find(({ id }) => id === open);
   const file = shot && byId.get(shot.media_id);
 
+  const used = new Set(shots.map((one) => one.media_id));
+  const unused = files
+    .filter((one) => !one.leftOut && !used.has(one.id))
+    .sort((a, b) => Number(b.isNew ?? false) - Number(a.isNew ?? false));
+  const looked = byId.get(looking ?? "");
+  const gap = coming?.at ?? null;
+  const cards = shots.map(({ id }) => id);
+  if (gap !== null) cards.splice(gap, 0, GAP);
+
   const unmade = changes > 0 && !making;
   useEffect(() => {
     setUnmade(unmade);
@@ -147,7 +201,35 @@ export function ShotEditor({
     toggle(file);
   }
 
+  /** Returns whether there was room. */
+  function putIn(file: Picture, position: number): boolean {
+    const taken = [...slots, ...shots, ...mine].map(({ id }) => id);
+    const numbers = taken.map((id) => Number(/^n(\d+)$/.exec(id)?.[1] ?? 0));
+    const id = `n${Math.max(...numbers) + 1}`;
+    const op = insertAt(shots, id, file, position);
+    const fits = !!applyOp(shots, op, lengths, frames);
+    if (fits) change(op, id);
+    else setNoFit(true);
+    return fits;
+  }
+
+  /** Keeps a gap open where a file that is dragged in would go. */
+  function over({ active, over }: DragOverEvent) {
+    const id = fileOf(active.id);
+    if (!id || over?.id === GAP) return;
+    const to = over ? shots.findIndex((one) => one.id === over.id) : -1;
+    if (to < 0) return setComing({ id, at: null });
+    // The gap goes to the place of the card it is dragged over.
+    setComing({ id, at: gap !== null && to >= gap ? to + 1 : to });
+  }
+
   function drop({ active, over }: DragEndEvent) {
+    setComing(undefined);
+    const coming = byId.get(fileOf(active.id) ?? "");
+    if (coming) {
+      if (gap !== null && over) putIn(coming, gap);
+      return;
+    }
     if (!over || over.id === active.id) return;
     const position = shots.findIndex(({ id }) => id === over.id);
     const op = moveTo(shots, String(active.id), position);
@@ -187,6 +269,18 @@ export function ShotEditor({
       setProblem(code);
       if (!code) go(CHECK);
     });
+
+  const noClick = {
+    onPointerDownCapture: () => {
+      pickedUp.current = false;
+    },
+    onClickCapture: (event: MouseEvent) => {
+      // A click with the keyboard has no `detail`.
+      if (!pickedUp.current || !event.detail) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
 
   return (
     <>
@@ -244,30 +338,29 @@ export function ShotEditor({
       <DndContext
         id="shots"
         sensors={sensors}
-        collisionDetection={closestCenter}
-        modifiers={[insideGrid]}
+        collisionDetection={underPointer}
+        modifiers={coming ? [] : [insideGrid]}
         autoScroll={{ threshold: { x: 0, y: 0.2 } }}
-        onDragStart={() => {
+        onDragStart={({ active }) => {
           pickedUp.current = true;
           setNoFit(false);
+          const id = fileOf(active.id);
+          if (id) setComing({ id, at: null });
         }}
+        onDragOver={over}
         onDragEnd={drop}
+        onDragCancel={() => setComing(undefined)}
       >
-        <SortableContext items={shots} strategy={rectSortingStrategy}>
-          <ol
+        <SortableContext items={cards} strategy={rectSortingStrategy}>
+          <Shots
             inert={making}
-            onPointerDownCapture={() => {
-              pickedUp.current = false;
-            }}
-            onClickCapture={(event) => {
-              // A click with the keyboard has no `detail`.
-              if (!pickedUp.current || !event.detail) return;
-              event.preventDefault();
-              event.stopPropagation();
-            }}
+            {...noClick}
             className={`grid grid-cols-3 gap-1 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-1.5 ${making ? "opacity-50" : ""}`}
           >
-            {shots.map((one, n) => {
+            {cards.map((id) => {
+              if (id === GAP) return <Gap key={id} />;
+              const n = shots.findIndex((one) => one.id === id);
+              const one = shots[n]!;
               const used = byId.get(one.media_id);
               return (
                 <Movable
@@ -318,8 +411,46 @@ export function ShotEditor({
                 </Movable>
               );
             })}
-          </ol>
+          </Shots>
         </SortableContext>
+        {unused.length > 0 && !making && (
+          <Row
+            {...noClick}
+            className="sticky -bottom-6 z-10 -mx-4 flex flex-col gap-2 border-t border-line bg-white px-4 pt-3 pb-4 md:mx-0 md:px-0"
+          >
+            <h4 className="font-bold">
+              Not in the reel yet{" "}
+              <span className="font-normal text-soft">
+                Hold one and drag it between two shots, or click it.
+              </span>
+            </h4>
+            <ul className="flex gap-1.5 overflow-x-auto p-1">
+              {unused.map((one) => (
+                <Unused
+                  key={one.id}
+                  file={one}
+                  onLook={() => {
+                    setLooking(one.id);
+                    fileDialog.current!.showModal();
+                  }}
+                />
+              ))}
+            </ul>
+          </Row>
+        )}
+        {/* Not inside the steps: they are shifted sideways, and would shift it too. */}
+        {coming &&
+          createPortal(
+            <DragOverlay dropAnimation={null}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
+              <img
+                src={picture(coming.id, "small")}
+                alt=""
+                className="size-full rounded-lg object-cover opacity-90 shadow-2xl"
+              />
+            </DragOverlay>,
+            document.body,
+          )}
       </DndContext>
       {gone.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -328,6 +459,47 @@ export function ShotEditor({
           <MediaGrid pictures={gone} />
         </div>
       )}
+      <dialog
+        ref={fileDialog}
+        aria-label="Put a file into the reel"
+        className="m-auto w-[min(94vw,30rem)] rounded-2xl p-4 backdrop:bg-deep/80 md:p-6"
+      >
+        {looked && (
+          <div className="flex flex-col gap-4">
+            <h3 className="text-xl font-bold">Put it into the reel</h3>
+            {/* eslint-disable-next-line @next/next/no-img-element -- It is private. */}
+            <img
+              src={picture(looked.id, "small")}
+              alt={looked.name}
+              className="max-h-[45dvh] w-full rounded-xl bg-deep object-contain"
+            />
+            <p>You can then move it with Earlier and Later.</p>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { name: "First", position: 0 },
+                { name: "Last", position: shots.length },
+              ].map(({ name, position }) => (
+                <button
+                  key={name}
+                  className="btn-main"
+                  onClick={() => {
+                    fileDialog.current!.close();
+                    putIn(looked, position);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+              <button
+                className="btn"
+                onClick={() => fileDialog.current!.close()}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
       <dialog
         ref={dialog}
         aria-label="Change a shot"
@@ -365,6 +537,69 @@ export function ShotEditor({
   );
 }
 
+/** The grid. Files can only be dropped into it, not beside it. */
+function Shots(props: ComponentProps<"ol">) {
+  const { setNodeRef } = useDroppable({ id: GRID });
+  return <ol ref={setNodeRef} {...props} />;
+}
+
+/** The files that aren't in the reel. It covers a part of the grid, so that they are close. */
+function Row(props: ComponentProps<"div">) {
+  const { setNodeRef } = useDroppable({ id: ROW });
+  return <div ref={setNodeRef} {...props} />;
+}
+
+/** A file to drag into the grid. */
+function Unused({ file, onLook }: { file: Picture; onLook: () => void }) {
+  const { listeners, setNodeRef, isDragging } = useDraggable({
+    id: FILE + file.id,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      {...listeners}
+      className={`relative size-20 shrink-0 cursor-grab touch-manipulation overflow-hidden rounded-lg bg-tint select-none [-webkit-touch-callout:none] md:size-24 ${isDragging ? "opacity-30" : ""}`}
+    >
+      <button
+        aria-label={`Put ${file.name} into the reel`}
+        className="size-full -outline-offset-3"
+        onClick={onLook}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
+        <img
+          src={picture(file.id, "small")}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="size-full object-cover"
+        />
+      </button>
+      {file.isNew && (
+        <span className="pointer-events-none absolute top-1 left-1 rounded bg-main px-1 text-xs font-bold text-white">
+          New
+        </span>
+      )}
+      {file.seconds !== null && (
+        <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-black/60 px-1 text-xs font-bold text-white">
+          {clock(file.seconds)}
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** Where a file would go that is dragged in. */
+function Gap() {
+  const { setNodeRef } = useSortable({ id: GAP });
+  return (
+    <li
+      ref={setNodeRef}
+      className="aspect-square rounded-lg border-3 border-dashed border-main bg-tint"
+    />
+  );
+}
+
 /** A place in the grid. While one is dragged, the others make room. */
 function Movable({
   id,
@@ -376,7 +611,7 @@ function Movable({
   children: ReactNode;
 }) {
   const { listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id });
+    useSortable({ id, animateLayoutChanges });
   return (
     <li
       ref={setNodeRef}
