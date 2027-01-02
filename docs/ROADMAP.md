@@ -39,7 +39,7 @@ Each milestone is a thin end-to-end slice you can demo, built test-first.
 - **Exit:** reels you'd actually post. Quality metrics at target.
 
 ## M5: Import sources (~2 weeks)
-- Google Drive Picker (`drive.file`) import → then Google Photos Picker API import. Behind flags. Testing mode with ≤ 100 users.
+- Google Drive Picker (`drive.file`) import, for folders that aren't shared. The Drive link and the Google Photos Picker moved to M1 ([ADR-0033](adr/0033-drive-link-first.md)). Behind flags. Testing mode with ≤ 100 users.
 - **Exit:** a full trip imported from Drive and from Photos without a phone upload.
 
 ## M6: Production hardening + launch (~2–3 weeks)

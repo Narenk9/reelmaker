@@ -2,7 +2,8 @@
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { chooseSection } from "@/app/projects/actions";
-import { SubmitButton } from "@/components/submit-button";
+import { useSteps } from "@/components/steps";
+import { SONG } from "@/lib/steps";
 import { useSongLink } from "@/components/use-song-link";
 import { clock, nearest, type SongParts } from "@/lib/songs";
 
@@ -20,7 +21,7 @@ function Waveform({ levels }: { levels: number[] }) {
   return (
     <svg
       aria-hidden
-      className="h-full w-full fill-violet-600"
+      className="h-full w-full fill-main"
       viewBox={`0 0 ${levels.length} 100`}
       preserveAspectRatio="none"
     >
@@ -46,6 +47,7 @@ export function SongPicker({
   const strip = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const line = useRef<HTMLDivElement>(null);
+  const finish = useRef(() => {});
   const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
   // While the strip moves by itself, its position doesn't change the choice.
   const gliding = useRef(false);
@@ -56,6 +58,82 @@ export function SongPicker({
   const link = useSongLink(audio, song.key, url, () => setPlaying(false));
   const start = starts[at]!;
   const end = Math.min(start + part, length);
+  const { step, save } = useSteps();
+  const [failed, setFailed] = useState(false);
+  // What the last request asked for. The page may still show what was there before.
+  const [saved, setSaved] = useState(song.start);
+  const isSaved = nearest(starts, saved) === at;
+
+  function keep() {
+    setFailed(false);
+    setSaved(start);
+    void save(chooseSection(projectId, song.key, start))
+      .catch(() => false)
+      .then((worked) => {
+        if (worked) return;
+        setFailed(true);
+        setSaved(song.start);
+      });
+  }
+  // A choice is saved by itself, unless it would delete the cuts the user tapped.
+  const keepNow = useRef(keep);
+  useEffect(() => {
+    keepNow.current = keep;
+  });
+  // Leaving the page doesn't wait for the pause after the last choice.
+  const unsaved = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (unsaved.current !== null)
+        void chooseSection(projectId, song.key, unsaved.current);
+    },
+    [projectId, song.key],
+  );
+  const waits = hasCuts || failed;
+  useEffect(() => {
+    if (isSaved || waits) return;
+    let done = false;
+    // The step counts as saving from now on, so that no reel is made with the earlier part.
+    void save(
+      new Promise<void>((resolve) => {
+        finish.current = resolve;
+      }),
+    );
+    unsaved.current = start;
+    const timer = setTimeout(() => {
+      done = true;
+      unsaved.current = null;
+      keepNow.current();
+      finish.current();
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+      unsaved.current = null;
+      if (!done) finish.current();
+    };
+  }, [start, isSaved, waits, save]);
+
+  // The user may go on without deciding about the cuts they tapped.
+  const decide = useRef(() => {});
+  useEffect(() => {
+    decide.current = () => {
+      if (isSaved || !hasCuts) return;
+      const sure = confirm(
+        "Use the new part of the song? This removes the cuts you tapped.",
+      );
+      if (sure) keep();
+      else choose(nearest(starts, saved));
+    };
+  });
+  useEffect(() => {
+    if (step !== SONG) decide.current();
+  }, [step]);
+
+  const [lastStep, setLastStep] = useState(step);
+  if (step !== lastStep) {
+    setLastStep(step);
+    if (step !== SONG) setPlaying(false);
+  }
 
   const pixels = () => (strip.current!.clientWidth * FRAME) / part;
 
@@ -163,11 +241,10 @@ export function SongPicker({
   ];
 
   return (
-    <section className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Choose the part</h1>
-        <p className="break-words text-neutral-600">{song.title}</p>
-      </div>
+    <div className="flex flex-col gap-5">
+      <p className="text-soft">
+        Slide the song to the part you want. Your reel is cut to this part.
+      </p>
       <audio
         preload="auto"
         // The page may be hidden, which stops the moving line but not the sound.
@@ -179,7 +256,7 @@ export function SongPicker({
       />
 
       <div className="flex flex-col gap-2">
-        <div className="relative h-32 overflow-hidden rounded-2xl bg-violet-50">
+        <div className="relative h-36 overflow-hidden rounded-2xl bg-tint">
           <div
             ref={strip}
             role="group"
@@ -212,19 +289,19 @@ export function SongPicker({
             style={{ width: SIDE }}
           />
           <div
-            className="pointer-events-none absolute inset-y-0 rounded-xl border-3 border-violet-700"
+            className="pointer-events-none absolute inset-y-0 rounded-xl border-4 border-main"
             style={{ left: SIDE, right: SIDE }}
           >
             <div
               ref={line}
               hidden={!playing}
-              className="absolute inset-y-0 w-0.5 bg-black"
+              className="absolute inset-y-0 w-0.5 bg-ink"
             />
           </div>
         </div>
         <div className="flex items-center justify-between">
           <button
-            className="size-12 rounded-full border text-xl disabled:opacity-30"
+            className="size-12 rounded-full border-2 border-line text-xl transition-colors hover:border-main disabled:opacity-30"
             aria-label="Earlier"
             disabled={at === 0}
             onClick={() => choose(at - 1)}
@@ -235,7 +312,7 @@ export function SongPicker({
             {clock(start)} to {clock(end)}
           </p>
           <button
-            className="size-12 rounded-full border text-xl disabled:opacity-30"
+            className="size-12 rounded-full border-2 border-line text-xl transition-colors hover:border-main disabled:opacity-30"
             aria-label="Later"
             disabled={at === starts.length - 1}
             onClick={() => choose(at + 1)}
@@ -246,7 +323,7 @@ export function SongPicker({
       </div>
 
       <button
-        className="w-full rounded-lg border-2 border-violet-700 p-3 font-medium text-violet-700"
+        className="btn-main w-full sm:w-auto sm:self-center"
         onClick={() => {
           if (link.broken) link.retry();
           else setPlaying(!playing);
@@ -258,14 +335,14 @@ export function SongPicker({
         <p role="alert">The song didn&apos;t load. Please try again.</p>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
         {ideas.map(({ time, label }) => {
           const index = nearest(starts, time);
           return (
             <button
               key={label}
               aria-pressed={index === at}
-              className="rounded-full border px-4 py-2.5 text-sm aria-pressed:border-violet-700 aria-pressed:bg-violet-700 aria-pressed:text-white"
+              className="chip"
               onClick={() => {
                 choose(index);
                 setPlaying(true);
@@ -277,16 +354,25 @@ export function SongPicker({
         })}
       </div>
 
-      <form action={chooseSection.bind(null, projectId, song.key)}>
-        <input type="hidden" name="start" value={start} />
-        {hasCuts && start !== song.start && (
-          <p className="pb-3">
+      {!isSaved && hasCuts && (
+        <div className="card flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 flex-1 basis-60">
             This removes the cuts you tapped, because they belong to the other
             part.
           </p>
-        )}
-        <SubmitButton>Use this part</SubmitButton>
-      </form>
-    </section>
+          <button className="btn" onClick={keep}>
+            Use this part
+          </button>
+        </div>
+      )}
+      {failed && (
+        <p role="alert">
+          We couldn&apos;t save that.{" "}
+          <button className="link" onClick={keep}>
+            Try again
+          </button>
+        </p>
+      )}
+    </div>
   );
 }

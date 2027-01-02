@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacy · reelmaker" };
 
 const KEPT = [
   [
-    "Your uploaded photos, videos and music, and the working copies we make",
+    "Your uploaded photos, videos and music, the working copies we make, and where faces are in them",
     "7 days after you last work on the project. You can extend this once by 7 days",
   ],
   ["Finished reels", "90 days. We email you 7 days before they are deleted"],

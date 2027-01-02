@@ -4,8 +4,9 @@
 | Source | Flow | Notes |
 |---|---|---|
 | **Device** (M1) | Uppy + S3 multipart presigned URLs (R2 is S3-compatible) → `media_items` on completion | Resumable, retries per part, parallel parts. Browser makes thumbnails for instant UI. HEIC is converted server-side. Never transcode video in the browser |
-| **Google Drive** (M5) | Google Identity Services token client (scope **`drive.file`**) → **Google Picker** (files or a folder) → file IDs + short-lived access token sent to the API → worker downloads → R2 | `drive.file` gives access only to what the user picks. It is non-restricted, so no security assessment is needed *(verify)*. The token is used once and never stored |
-| **Google Photos** (M5) | **Photos Picker API**: create a session → user picks in Google Photos → poll the session → download picked items (base URLs are short-lived) → R2 | The old Library API can no longer read user libraries (2025 change) *(verify current docs)* |
+| **Google Drive link** (M1) | The user pastes a link to a folder shared with "Anyone with the link" → worker lists it and the folders inside (up to 1,000 files and 50 folders) with an API key → R2 | [ADR-0033](adr/0033-drive-link-first.md). Nobody signs in. The link is dropped when the import ends |
+| **Google Drive chooser** (M5) | Google Identity Services token client (scope **`drive.file`**) → **Google Picker** (files or a folder) → file IDs + short-lived access token sent to the API → worker downloads → R2 | `drive.file` gives access only to what the user picks. It is non-restricted, so no security assessment is needed *(verify)*. The token is used once and never stored |
+| **Google Photos** (M1) | **Photos Picker API**: the page creates a session → user picks in Google Photos → the page asks our web server to copy each file → R2 | [ADR-0034](adr/0034-google-photos-page-open.md). The token stays in the page. Videos are converted copies, photos have no location. Album links can't be read |
 
 The OAuth app stays in **testing mode with ≤ 100 test users** (invited friends), so no verification is needed. Users see an "unverified app" notice. Verification is only needed before going public.
 
@@ -54,7 +55,7 @@ The OAuth app stays in **testing mode with ≤ 100 test users** (invited friends
 - audio: music window + kept clip audio, ducked (`sidechaincompress`), fades, `loudnorm` to −14 LUFS
 - output: **1080×1920, 30 fps (60 if most sources are 60), H.264 High, ~12–16 Mbps, AAC 320k, `+faststart`**
 
-**In M1:** centre crop, photos stand still, no transitions or text, always 30 fps. Segments are joined without encoding them again, which saved about two minutes in [SP4](spikes/SP4.md); transitions and text will have to be drawn inside segments or need a second encode. Loudness is measured once, then set with one volume change and a peak limiter.
+**In M1:** each shot has one crop, or one that moves in a straight line, around the faces ([ADR-0040](adr/0040-keep-faces-in-the-frame.md)); the middle if there are none; photos stand still, no transitions or text, always 30 fps. Segments are joined without encoding them again, which saved about two minutes in [SP4](spikes/SP4.md); transitions and text will have to be drawn inside segments or need a second encode. Loudness is measured once, then set with one volume change and a peak limiter.
 
 **Preview:** the same pipeline at 480×854, fast preset. Segments cached separately per quality.
 

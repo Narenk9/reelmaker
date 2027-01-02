@@ -42,6 +42,15 @@ class MusicRef(BaseModel):
     end_s: float
 
 
+class Crop(BaseModel):
+    """The centre of what is shown, as a share of the picture, at the start and end of a slot."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    start: float = Field(ge=0, le=1)
+    end: float = Field(ge=0, le=1)
+
+
 class Slot(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -51,6 +60,7 @@ class Slot(BaseModel):
     end: float
     src_in: float = Field(ge=0, description="0 for photos")
     src_out: float = Field(ge=0, description="0 for photos")
+    crop: Crop | None = Field(default=None, description="Null for the middle")
 
 
 class EDL(BaseModel):
