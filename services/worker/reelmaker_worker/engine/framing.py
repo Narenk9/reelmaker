@@ -15,6 +15,7 @@ AROUND_S = 0.25  # Faces this long before and after a shot count too.
 STEPS = 200
 INSIDE = 0.98  # Of a face.
 ENOUGH = 0.95  # Of the moments in which the main face is seen.
+FOLLOW = 0.75  # Of the shot must lie between its first and last sighting.
 
 
 @dataclass(frozen=True)
@@ -89,13 +90,16 @@ def place_crop(
 
     main = _follow(seen)
     steady = sum(shown(face, still) >= INSIDE for _, face in main) >= ENOUGH * len(main)
-    if steady or src_out <= src_in or len(main) < 2:
+    length = src_out - src_in
+    if steady or length <= 0 or main[-1][0] - main[0][0] < FOLLOW * length:
         return _crop(still, still)
     line = _line(main)
-    first, last = clamp(line(src_in)), clamp(line(src_out))
+    # Not past where the face was seen, which the line could be at the ends of the shot.
+    least, most = min(f.at for _, f in main), max(f.at for _, f in main)
+    first, last = (clamp(min(most, max(least, line(t)))) for t in (src_in, src_out))
 
     def along(time: float) -> float:
-        share = min(1.0, max(0.0, (time - src_in) / (src_out - src_in)))
+        share = min(1.0, max(0.0, (time - src_in) / length))
         return first + share * (last - first)
 
     followed = sum(shown(face, along(time)) ** 4 for time, face in main)

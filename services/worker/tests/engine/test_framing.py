@@ -59,6 +59,13 @@ def test_it_goes_along_with_someone_who_walks_through() -> None:
     assert abs(crop.end - 0.8) < 0.01
 
 
+def test_it_does_not_run_ahead_of_someone_who_stops() -> None:
+    looks = [*moving(0.30, 0.60, 1), *(Look(1 + n / 4, []) for n in range(1, 13))]
+    crop = place_crop(looks, *WIDE, 0, 4)
+    assert crop
+    assert crop.start == crop.end
+
+
 def test_only_the_part_that_is_shown_counts() -> None:
     looks = [Look(t / 4, [face(0.2 if t < 20 else 0.8)]) for t in range(40)]
     early, late = place_crop(looks, *WIDE, 1, 2), place_crop(looks, *WIDE, 7, 8)

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from reelmaker_worker.engine.framing import Look
-from reelmaker_worker.media.tools import run
+from reelmaker_worker.media.tools import BadFile, run_in_pieces
 
 MODEL_PATH = Path(os.environ.get("FACE_MODEL_PATH", "/models/yunet-2023mar.onnx"))
 VERSION = "yunet-2023mar-1"
@@ -25,17 +25,20 @@ def find_faces(proxy: Path, kind: Literal["photo", "video"], width: int, height:
     shrink = SIDE / max(width, height)
     w, h = (max(2, round(side * shrink / 2) * 2) for side in (width, height))
     rate = f"setpts=PTS-STARTPTS,fps={LOOKS_A_SECOND}," if kind == "video" else ""
-    pixels = run(
+    pieces = run_in_pieces(
         *("ffmpeg", "-i", proxy, "-map", "0:v:0", "-vf", f"{rate}scale={w}:{h}"),
         *("-f", "rawvideo", "-pix_fmt", "bgr24", "-"),
+        size=w * h * 3,
         bad="broken",
     )
     cv2.setNumThreads(1)  # More threads only cost more. Several files are looked at at once.
-    pictures = np.frombuffer(pixels, np.uint8).reshape(-1, h, w, 3)
     detector: Any = cv2.FaceDetectorYN.create(str(MODEL_PATH), "", (w, h), SCORE, OVERLAP, 50)
     looks: list[Look] = []
-    for n, picture in enumerate(pictures):
-        found = detector.detect(picture)[1]
+    for n, piece in enumerate(pieces):  # One at a time: a long video doesn't fit in memory.
+        try:
+            found = detector.detect(np.frombuffer(piece, np.uint8).reshape(h, w, 3))[1]
+        except cv2.error as error:
+            raise BadFile("no_look") from error
         faces = [
             [round(float(value), 4) for value in (x / w, y / h, fw / w, fh / h)]
             for x, y, fw, fh in (() if found is None else found[:, :4])

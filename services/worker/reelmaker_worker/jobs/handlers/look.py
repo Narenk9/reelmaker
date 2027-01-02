@@ -58,7 +58,7 @@ def look(
         looks = find_faces(proxy, kind, width, height)
     except BadFile as error:
         log.warning("could not look for faces: %r", error)
-        looks = []
+        return []  # Not stored, so that the next reel tries again.
     found = {
         "faces_by": VERSION,
         "faces": [[one.time, one.faces] for one in looks if one.faces],

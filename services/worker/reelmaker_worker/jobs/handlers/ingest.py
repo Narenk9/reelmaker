@@ -55,23 +55,25 @@ def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
         thumb_key = f"projects/{project_id}/thumbs/{media_id}.jpg"
         storage.upload(made.proxy, proxy_key, "video/mp4" if made.kind == "video" else "image/jpeg")
         storage.upload(made.thumb, thumb_key, "image/jpeg")
+
+        conn.execute(
+            """
+            update media_items set status = 'ingested', error = null, kind = %s, width = %s,
+              height = %s, duration_s = %s, fps = %s, hdr = %s,
+              captured_at = coalesce(%s, captured_at), proxy_key = %s,
+              thumb_key = %s
+            where id = %s and status in ('uploaded', 'failed')
+            """,
+            (
+                *(made.kind, made.width, made.height, made.duration_s, made.fps, made.hdr),
+                *(made.captured_at, proxy_key, thumb_key, media_id),
+            ),
+        )
+        # Last, because a file that isn't ready may still lose its checksum, which this refers to.
+        # If the worker stops here, the file is fine, and the next reel looks at it.
         if visible(made.width, made.height) <= WHOLE:
             size = (made.width, made.height)
             look(str(project_id), sha256, made.proxy, made.kind, *size, conn)
-
-    conn.execute(
-        """
-        update media_items set status = 'ingested', error = null, kind = %s, width = %s,
-          height = %s, duration_s = %s, fps = %s, hdr = %s,
-          captured_at = coalesce(%s, captured_at), proxy_key = %s,
-          thumb_key = %s
-        where id = %s and status in ('uploaded', 'failed')
-        """,
-        (
-            *(made.kind, made.width, made.height, made.duration_s, made.fps, made.hdr),
-            *(made.captured_at, proxy_key, thumb_key, media_id),
-        ),
-    )
 
 
 def _skip(conn: Connection[Any], media_id: str, reason: str) -> None:
