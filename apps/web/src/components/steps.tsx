@@ -142,7 +142,7 @@ export function StepByStep({
                 aria-label={STEPS[n]}
                 tabIndex={-1}
                 inert={n !== step}
-                className="h-full w-full shrink-0 overflow-y-auto px-4 py-6 outline-none md:px-24"
+                className="h-full w-full shrink-0 overflow-x-hidden overflow-y-auto px-4 py-6 outline-none md:px-24"
               >
                 <div className="mx-auto max-w-7xl md:h-full">{slide}</div>
               </section>

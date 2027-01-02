@@ -23,16 +23,22 @@ def apply_edits(
     """`lengths` has the seconds of each video, and None for a photo. `hits` are in the song."""
     slots = list(edl.slots)
     allowed = {_frame(hit - edl.music.start_s) for hit in hits}
+    # Where each video should start. A move into a longer place may show it from earlier, but
+    # the next move starts from this again.
+    wanted = {slot.id: slot.src_in for slot in slots}
     for op in ops.root:
         at = next((n for n, slot in enumerate(slots) if slot.id == op.slot), None)
         if at is None:
             raise BadEdit(f"no slot {op.slot}")
+        before = set(slots)
         if isinstance(op, ReplaceSlot):
             slots[at] = _replace(slots[at], op, lengths)
         elif isinstance(op, MoveSlot):
-            slots = _move(slots, at, op, lengths, allowed)
+            slots = _move(slots, at, op, lengths, allowed, wanted)
         else:
             slots = _resize(slots, at, op, lengths, allowed)
+        if not isinstance(op, MoveSlot):
+            wanted |= {slot.id: slot.src_in for slot in slots if slot not in before}
         if any(a.media_id == b.media_id and not a.src_out for a, b in pairwise(slots)):
             raise BadEdit("the same photo twice in a row")
     return edl.model_copy(update={"slots": slots})
@@ -73,10 +79,12 @@ def _move(
     op: MoveSlot,
     lengths: Mapping[str, float | None],
     allowed: set[int],
+    wanted: Mapping[str, float],
 ) -> list[Slot]:
     """The cuts stay where they are, so that the reel keeps its rhythm, and only the pictures
-    move. If one wouldn't fit, or a place is longer than usual because the user made it so, each
-    shot takes its length along, and the cuts go to the nearest hits."""
+    move. If one wouldn't fit or would repeat a part of its video, or a place is longer than
+    usual because the user made it so, each shot takes its length along, and the cuts go to the
+    nearest hits."""
     others = [*slots[:at], *slots[at + 1 :]]
     to = next((n for n, s in enumerate(others) if s.id == op.before), None)
     if op.before is None:
@@ -89,32 +97,34 @@ def _move(
 
     def fill(cuts: list[int]) -> list[Slot]:
         return [
-            _show(slot, a, b, slot.media_id, slot.src_in, lengths)
+            _show(slot, a, b, slot.media_id, wanted[slot.id], lengths)
             for slot, (a, b) in zip(order, pairwise(cuts), strict=True)
         ]
 
     if all(b - a <= MAX_SLOT for a, b in pairwise(cuts)):
         try:
-            return [*slots[:first], *fill(cuts), *slots[last:]]
+            moved = [*slots[:first], *fill(cuts), *slots[last:]]
+            if not any(map(_repeats, moved, moved[1:])):
+                return moved
         except BadEdit:
             pass
     points = sorted(allowed | {_frame(s.end) for s in slots})
-    moved, target = [cuts[0]], cuts[0]
+    new, target = [cuts[0]], cuts[0]
     for n, slot in enumerate(order[:-1], 1):
         target += _frame(slot.end) - _frame(slot.start)
-        room = range(
-            moved[-1] + MIN_SLOT,
-            min(
-                moved[-1] + _longest(slot, lengths),
-                cuts[-1] - MIN_SLOT * (len(order) - n),
-            )
-            + 1,
-        )
-        near = [point for point in points if point in room]
+        later = order[n:]  # They must still fill the rest.
+        earliest = max(new[-1] + MIN_SLOT, cuts[-1] - sum(_longest(s, lengths) for s in later))
+        latest = min(new[-1] + _longest(slot, lengths), cuts[-1] - MIN_SLOT * len(later))
+        near = [point for point in points if earliest <= point <= latest]
         if not near:
             raise BadEdit("no hit to cut on")
-        moved.append(min(near, key=lambda point: abs(point - target)))
-    return [*slots[:first], *fill([*moved, cuts[-1]]), *slots[last:]]
+        new.append(min(near, key=lambda point: abs(point - target)))
+    return [*slots[:first], *fill([*new, cuts[-1]]), *slots[last:]]
+
+
+def _repeats(a: Slot, b: Slot) -> bool:
+    """Whether the same part of a video is in both."""
+    return a.media_id == b.media_id and a.src_in < b.src_out - 1e-4 and b.src_in < a.src_out - 1e-4
 
 
 def _longest(slot: Slot, lengths: Mapping[str, float | None]) -> int:

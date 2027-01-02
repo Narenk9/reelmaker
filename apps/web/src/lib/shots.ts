@@ -2,7 +2,17 @@ import type { EditOps, Slot } from "@reelmaker/schemas";
 import type { Picture } from "./files";
 
 /** One shot of a reel. Its times are seconds, in the reel and in its file. */
-export type Shot = Slot;
+export type Shot = Slot & {
+  /** Where its video should start, if a move into a longer place shows it from earlier. */
+  wanted?: number;
+};
+
+export const isSame = (a: Shot, b?: Shot) =>
+  a.id === b?.id &&
+  a.media_id === b.media_id &&
+  a.start === b.start &&
+  a.end === b.end &&
+  a.src_in === b.src_in;
 export type EditOp = EditOps[number];
 
 // The same rules as services/worker/reelmaker_worker/engine/edit.py, which makes the real
@@ -77,8 +87,9 @@ const longestPhoto = (shot: Shot) =>
 
 /**
  * The cuts stay where they are, so that the reel keeps its rhythm, and only the pictures move.
- * If one wouldn't fit, or a place is longer than usual because the user made it so, each shot
- * takes its length along, and the cuts go to the nearest hits.
+ * If one wouldn't fit or would repeat a part of its video, or a place is longer than usual
+ * because the user made it so, each shot takes its length along, and the cuts go to the
+ * nearest hits.
  */
 function move(
   shots: Shot[],
@@ -104,9 +115,18 @@ function move(
     ...places.map(({ end }) => frame(end)),
   ];
   const fill = (at: number[]) => {
-    const moved = order.map((shot, n) =>
-      show(shot, at[n]!, at[n + 1]!, shot.media_id, shot.src_in, lengths),
-    );
+    const moved = order.map((shot, n) => {
+      const wanted = shot.wanted ?? shot.src_in;
+      const now = show(
+        shot,
+        at[n]!,
+        at[n + 1]!,
+        shot.media_id,
+        wanted,
+        lengths,
+      );
+      return now && { ...now, wanted };
+    });
     return moved.every((shot) => shot !== null)
       ? [...shots.slice(0, first), ...moved, ...shots.slice(last)]
       : null;
@@ -116,7 +136,8 @@ function move(
     ({ start, end }) => frame(end) - frame(start) <= MAX_PHOTO_FRAMES,
   );
   const same = usual && fill(cuts);
-  if (same) return same;
+  if (same && !same.some((shot, n) => n && repeats(same[n - 1]!, shot)))
+    return same;
   const points = [...new Set([...hits, ...shots.map(({ end }) => frame(end))])];
   points.sort((a, b) => a - b);
   const moved = [cuts[0]!];
@@ -124,18 +145,14 @@ function move(
   for (const [n, shot] of order.slice(0, -1).entries()) {
     target += frame(shot.end) - frame(shot.start);
     const from = moved.at(-1)!;
-    const length = lengths.get(shot.media_id);
-    const longest =
-      length === null || length === undefined
-        ? longestPhoto(shot)
-        : Math.floor((length + 1e-4) * FPS);
+    const later = order.slice(n + 1); // They must still fill the rest.
+    const most = later.reduce((sum, one) => sum + longest(one, lengths), 0);
+    const earliest = Math.max(from + MIN_FRAMES, cuts.at(-1)! - most);
     const latest = Math.min(
-      from + longest,
-      cuts.at(-1)! - MIN_FRAMES * (order.length - 1 - n),
+      from + longest(shot, lengths),
+      cuts.at(-1)! - MIN_FRAMES * later.length,
     );
-    const near = points.filter(
-      (point) => point >= from + MIN_FRAMES && point <= latest,
-    );
+    const near = points.filter((at) => at >= earliest && at <= latest);
     if (!near.length) return null;
     moved.push(
       near.reduce((best, point) =>
@@ -144,6 +161,20 @@ function move(
     );
   }
   return fill([...moved, cuts.at(-1)!]);
+}
+
+/** Whether the same part of a video is in both. */
+const repeats = (a: Shot, b: Shot) =>
+  a.media_id === b.media_id &&
+  a.src_in < b.src_out - 1e-4 &&
+  b.src_in < a.src_out - 1e-4;
+
+/** How many frames a shot could show of its own file. */
+function longest(shot: Shot, lengths: Lengths): number {
+  const length = lengths.get(shot.media_id) ?? null;
+  return length === null
+    ? longestPhoto(shot)
+    : Math.floor((length + 1e-4) * FPS);
 }
 
 /** Moves a shot to a position in the list, from 0. */
@@ -297,17 +328,21 @@ export function fillGaps(
 }
 
 /**
- * What to store for a change that was made to `shots`, which show `fills` already: the change,
- * after the fills it builds on. Those become the user's own choice.
+ * What to store for a change that was made to `shots`, which are `unfilled` with `fills`: the
+ * change, after the fills it builds on. Those become the user's own choice.
  */
 export function withFills(
   shots: Shot[],
+  unfilled: Shot[],
   op: EditOp,
   fills: EditOp[],
   lengths: Lengths,
   hits: Set<number>,
 ): EditOp[] {
   if (op.op === "replace_slot") return [op];
+  // Then those files can still be taken back to where they were.
+  if (op.op === "move_slot" && applyOp(unfilled, op, lengths, hits))
+    return [op];
   const after = applyOp(shots, op, lengths, hits) ?? shots;
   const same = new Set(after.filter((shot) => shots.includes(shot)));
   const untouched = new Set([...same].map(({ id }) => id));

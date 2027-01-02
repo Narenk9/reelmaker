@@ -4,6 +4,7 @@ import {
   closestCenter,
   DndContext,
   type DragEndEvent,
+  type Modifier,
   MouseSensor,
   TouchSensor,
   useSensor,
@@ -35,6 +36,7 @@ import {
   type EditOp,
   fillGaps,
   hitFrames,
+  isSame,
   lengthsOf,
   moveTo,
   othersFor,
@@ -47,6 +49,22 @@ import {
 import { CHECK } from "@/lib/steps";
 
 const inSeconds = (time: number) => `${time.toFixed(1)} s`;
+
+/** Otherwise a shot dragged past the edge makes the page longer, which then scrolls on. */
+const insideGrid: Modifier = ({
+  transform,
+  draggingNodeRect: shot,
+  containerNodeRect: grid,
+}) => {
+  if (!shot || !grid) return transform;
+  const within = (by: number, least: number, most: number) =>
+    Math.min(Math.max(by, least), most);
+  return {
+    ...transform,
+    x: within(transform.x, grid.left - shot.left, grid.right - shot.right),
+    y: within(transform.y, grid.top - shot.top, grid.bottom - shot.bottom),
+  };
+};
 
 /** The shots of a reel. Changes are shown at once, and made together when the user asks. */
 export function ShotEditor({
@@ -69,8 +87,8 @@ export function ShotEditor({
 }) {
   const { go, saving, setUnmade } = useSteps();
   const { shown: files, toggle, failed: notSaved } = useLeaveOut(pictures);
-  // Each is one change for the user.
-  const [edits, setEdits] = useState<EditOp[][]>([]);
+  // Each is one change for the user, `about` one shot.
+  const [edits, setEdits] = useState<{ about: string; ops: EditOp[] }[]>([]);
   // Left out here, and maybe never in the stored reel.
   const [tookOut, setTookOut] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -90,16 +108,24 @@ export function ShotEditor({
   const frames = useMemo(() => hitFrames(hits, start), [hits, start]);
   const apply = (from: Shot[], changes: EditOp[]) =>
     changes.reduce((now, op) => applyOp(now, op, lengths, frames) ?? now, from);
-  const ops = edits.flat();
+  const ops = edits.flatMap((edit) => edit.ops);
   const mine = apply(slots, ops);
   const { ops: fills, missing } = fillGaps(mine, files);
   const shots = apply(mine, fills);
 
   const byId = new Map(files.map((file) => [file.id, file]));
-  const touched = new Set([...ops, ...fills].map(({ slot }) => slot));
+  const before = new Map(slots.map((slot) => [slot.id, slot]));
+  const touched = new Set([
+    ...edits.map(({ about }) => about),
+    ...fills.map(({ slot }) => slot),
+  ]);
   const known = new Set([...slots.map((slot) => slot.media_id), ...tookOut]);
   const gone = files.filter((file) => file.leftOut && known.has(file.id));
-  const changes = edits.length + fills.length + missing;
+  // A shot can be moved there and back.
+  const isEdited =
+    shots.length !== slots.length ||
+    shots.some((one, n) => !isSame(one, slots[n]));
+  const changes = (isEdited ? edits.length + fills.length : 0) + missing;
   const shot = shots.find(({ id }) => id === open);
   const file = shot && byId.get(shot.media_id);
 
@@ -109,7 +135,7 @@ export function ShotEditor({
     return () => setUnmade(false);
   }, [unmade, setUnmade]);
   useLeaveWarning(
-    edits.length && !making
+    edits.length && unmade
       ? "Your changes aren't in the reel yet. Leave without them?"
       : null,
   );
@@ -123,23 +149,31 @@ export function ShotEditor({
     if (!over || over.id === active.id) return;
     const position = shots.findIndex(({ id }) => id === over.id);
     const op = moveTo(shots, String(active.id), position);
-    if (applyOp(shots, op, lengths, frames)) change(op);
+    if (applyOp(shots, op, lengths, frames)) change(op, op.slot);
     else setNoFit(true);
   }
 
-  function change(op: EditOp) {
+  function change(op: EditOp, about: string) {
     setProblem(null);
     setNoFit(false);
-    const last = edits.at(-1)?.at(-1);
-    // Sliding along a video counts as one change.
+    const last = edits.at(-1)?.ops.at(-1);
+    const earlier = edits.slice(0, -1);
+    const base = apply(
+      slots,
+      earlier.flatMap((edit) => edit.ops),
+    );
+    // Sliding along a video, or moving a shot again, counts as one change.
     const again =
-      op.op === "replace_slot" &&
-      last?.op === op.op &&
-      last.slot === op.slot &&
-      last.media_id === op.media_id;
+      last?.slot === op.slot &&
+      (op.op === "replace_slot"
+        ? last.op === op.op && last.media_id === op.media_id
+        : op.op === "move_slot" &&
+          last.op === op.op &&
+          edits.at(-1)!.ops.length === 1 &&
+          !!applyOp(base, op, lengths, frames));
     setEdits([
-      ...(again ? edits.slice(0, -1) : edits),
-      withFills(shots, op, fills, lengths, frames),
+      ...(again ? earlier : edits),
+      { about, ops: withFills(shots, mine, op, fills, lengths, frames) },
     ]);
   }
 
@@ -209,6 +243,8 @@ export function ShotEditor({
         id="shots"
         sensors={sensors}
         collisionDetection={closestCenter}
+        modifiers={[insideGrid]}
+        autoScroll={{ threshold: { x: 0, y: 0.2 } }}
         onDragStart={() => setNoFit(false)}
         onDragEnd={drop}
       >
@@ -220,7 +256,13 @@ export function ShotEditor({
             {shots.map((one, n) => {
               const used = byId.get(one.media_id);
               return (
-                <Movable key={one.id} id={one.id} changed={touched.has(one.id)}>
+                <Movable
+                  key={one.id}
+                  id={one.id}
+                  changed={
+                    touched.has(one.id) && !isSame(one, before.get(one.id))
+                  }
+                >
                   <button
                     aria-label={`Change shot ${n + 1}`}
                     className="size-full -outline-offset-3"
@@ -289,7 +331,7 @@ export function ShotEditor({
             stretched={(longer) =>
               stretch(shots, shot.id, longer, lengths, frames)
             }
-            onChange={change}
+            onChange={(op) => change(op, shot.id)}
             moved={(position) => {
               const op = moveTo(shots, shot.id, position);
               return applyOp(shots, op, lengths, frames) && op;

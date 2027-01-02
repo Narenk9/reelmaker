@@ -1,7 +1,7 @@
 {
   "start": 10,
   "lengths": { "p1": null, "p2": null, "p3": null, "v1": 8, "v2": 2.5 },
-  "hits": [10, 10.5, 11, 11.5, 12, 12.5, 13, 13.25, 13.5, 14, 14.5, 14.75, 15, 15.5, 16],
+  "hits": [10, 10.5, 11, 11.5, 12, 12.5, 12.7, 13, 13.25, 13.5, 14, 14.5, 14.75, 15, 15.5, 16],
   "slots": [
     ["s1", "p1", 0, 1, 0, 0],
     ["s2", "v1", 1, 2.5, 3, 4.5],
@@ -64,7 +64,7 @@
     },
     {
       "name": "not between two hits",
-      "ops": [{ "op": "resize_slot", "slot": "s2", "end": 2.7 }],
+      "ops": [{ "op": "resize_slot", "slot": "s2", "end": 2.6 }],
       "changed": null
     },
     {
@@ -139,6 +139,43 @@
         ["s2", "v1", 2, 3.5, 3, 4.5],
         ["s3", "p2", 3.5, 4, 0, 0],
         ["s5", "p3", 4, 6, 0, 0]
+      ]
+    },
+    {
+      "name": "moved there and back: the chosen moment is shown again",
+      "ops": [
+        { "op": "replace_slot", "slot": "s2", "media_id": "v1", "src_in": 6.5 },
+        { "op": "move_slot", "slot": "s2", "before": null },
+        { "op": "move_slot", "slot": "s2", "before": "s3" }
+      ],
+      "changed": { "s2": ["s2", "v1", 1, 2.5, 6.5, 8] }
+    },
+    {
+      "name": "moved in front of a photo: not to the nearest hit, which would leave the photo too long",
+      "ops": [
+        { "op": "resize_slot", "slot": "s1", "end": 2 },
+        { "op": "resize_slot", "slot": "s2", "end": 4.766667 },
+        { "op": "move_slot", "slot": "s2", "before": "s1" }
+      ],
+      "result": [
+        ["s2", "v1", 0, 3, 4, 7],
+        ["s1", "p1", 3, 4.766667, 0, 0],
+        ["s5", "p3", 4.766667, 6, 0, 0]
+      ]
+    },
+    {
+      "name": "two parts of one video don't run into each other",
+      "ops": [
+        { "op": "replace_slot", "slot": "s3", "media_id": "v1", "src_in": 4.5 },
+        { "op": "replace_slot", "slot": "s4", "media_id": "v1", "src_in": 5 },
+        { "op": "move_slot", "slot": "s5", "before": "s3" }
+      ],
+      "result": [
+        ["s1", "p1", 0, 1, 0, 0],
+        ["s2", "v1", 1, 2.5, 3, 4.5],
+        ["s5", "p3", 2.5, 4.5, 0, 0],
+        ["s3", "v1", 4.5, 5, 4.5, 5],
+        ["s4", "v1", 5, 6, 5, 6]
       ]
     },
     {

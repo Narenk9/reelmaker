@@ -45,12 +45,13 @@ test.each(shared.cases)(
     const known = new Map([...lengths, ...Object.entries(other ?? {})]);
     let shots: Shot[] | null = reel;
     for (const op of ops) shots = shots && applyOp(shots, op, known, hits);
-    if (result) return expect(shots).toEqual(result.map(shot));
+    const plain = shots?.map((one) => ({ ...one, wanted: undefined })) ?? null;
+    if (result) return expect(plain).toEqual(result.map(shot));
     const rows = shared.slots.map((row) =>
       changed && row[0] in changed ? changed[row[0]] : row,
     );
     const expected = rows.filter((row) => !!row).map((row) => shot(row));
-    expect(shots).toEqual(changed && expected);
+    expect(plain).toEqual(changed && expected);
   },
 );
 
@@ -114,10 +115,12 @@ test("a change next to a filled gap is kept together with what fills it", () => 
   // Only because a video follows now: as a photo, it couldn't last longer than 2 seconds.
   const { op } = stretch(shown, "s4", false, long, hits)!;
   expect(applyOp(reel, op, long, hits)).toBeNull();
-  const kept = withFills(shown, op, fills, long, hits);
+  const kept = withFills(shown, reel, op, fills, long, hits);
   expect(kept).toEqual([...fills, op]);
   const elsewhere = stretch(shown, "s1", false, long, hits)!.op;
-  expect(withFills(shown, elsewhere, fills, long, hits)).toEqual([elsewhere]);
+  expect(withFills(shown, reel, elsewhere, fills, long, hits)).toEqual([
+    elsewhere,
+  ]);
 });
 
 test("swapping doesn't repeat what is shown already", () => {
@@ -143,4 +146,13 @@ test("a shot is dropped at a position", () => {
   expect(order("s1", 2)).toBe("s2 s3 s1 s4 s5");
   expect(order("s2", 4)).toBe("s1 s3 s4 s5 s2");
   expect(order("s3", 2)).toBeUndefined();
+});
+
+test("a file can still be taken back after another shot was moved past it", () => {
+  const pictures = [picture("p2", null, true), picture("new", null)];
+  const known = new Map([...lengths, ["new", null]]);
+  const { ops: fills } = fillGaps(reel, pictures);
+  const shown = applyOp(reel, fills[0]!, known, hits)!;
+  const op = moveTo(shown, "s4", 0);
+  expect(withFills(shown, reel, op, fills, known, hits)).toEqual([op]);
 });
