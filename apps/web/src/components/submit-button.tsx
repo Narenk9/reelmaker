@@ -7,10 +7,7 @@ import { useFormStatus } from "react-dom";
 export function SubmitButton({ children }: { children: ReactNode }) {
   const { pending } = useFormStatus();
   return (
-    <button
-      disabled={pending}
-      className="w-full rounded-lg bg-black p-3 font-medium text-white disabled:opacity-50"
-    >
+    <button disabled={pending} className="btn-main w-full">
       {children}
     </button>
   );

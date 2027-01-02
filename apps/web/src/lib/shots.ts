@@ -1,0 +1,228 @@
+import type { EditOps, Slot } from "@reelmaker/schemas";
+import type { Picture } from "./files";
+
+/** One shot of a reel. Its times are seconds, in the reel and in its file. */
+export type Shot = Slot;
+export type EditOp = EditOps[number];
+
+// The same rules as services/worker/reelmaker_worker/engine/edit.py, which makes the real
+// reel. Both are tested with services/worker/tests/golden/edit.json.
+const FPS = 30;
+const MIN_FRAMES = 10;
+const MAX_PHOTO_FRAMES = 61;
+const frame = (seconds: number) => Math.floor(seconds * FPS + 0.5);
+const round = (seconds: number) => Math.round(seconds * 1e6) / 1e6;
+
+/** The seconds of each video, and null for a photo. */
+export type Lengths = Map<string, number | null>;
+export const lengthsOf = (pictures: Picture[]): Lengths =>
+  new Map(pictures.map(({ id, seconds }) => [id, seconds]));
+
+/** The frames in the reel where a hit of the song allows a cut. */
+export const hitFrames = (hits: number[], start: number) =>
+  new Set(hits.map((hit) => frame(hit - start)));
+
+/** The shots after a change, or null if it doesn't fit. */
+export function applyOp(
+  shots: Shot[],
+  op: EditOp,
+  lengths: Lengths,
+  hits: Set<number>,
+): Shot[] | null {
+  const at = shots.findIndex(({ id }) => id === op.slot);
+  const shot = shots[at];
+  if (!shot) return null;
+  const before = shots.slice(0, at);
+  if (op.op === "replace_slot") {
+    const [start, end] = [frame(shot.start), frame(shot.end)];
+    const now = show(shot, start, end, op.media_id, op.src_in, lengths);
+    return now && check([...before, now, ...shots.slice(at + 1)]);
+  }
+
+  const cut = frame(op.end);
+  const reelEnd = frame(shots.at(-1)!.end);
+  const allowed = hits.has(cut) || shots.some(({ end }) => frame(end) === cut);
+  if (!allowed || cut > reelEnd) return null;
+  const rest = shots.slice(at + 1).filter(({ end }) => frame(end) > cut);
+  if (!rest.length && cut !== reelEnd) return null;
+  const start = frame(shot.start);
+  const now = show(shot, start, cut, shot.media_id, shot.src_in, lengths);
+  if (!now) return null;
+  const next = rest[0];
+  if (!next) return check([...before, now]);
+  const late = (cut - frame(next.start)) / FPS;
+  const srcIn = next.src_out ? Math.max(0, next.src_in + late) : 0;
+  const end = frame(next.end);
+  const later = show(next, cut, end, next.media_id, srcIn, lengths);
+  return later && check([...before, now, later, ...rest.slice(1)]);
+}
+
+/** The same photo twice in a row would look like a reel that stands still. */
+const check = (shots: Shot[]) =>
+  shots.some(
+    (shot, n) => !shot.src_out && shot.media_id === shots[n - 1]?.media_id,
+  )
+    ? null
+    : shots;
+
+const longestPhoto = (shot: Shot) =>
+  shot.src_out
+    ? MAX_PHOTO_FRAMES
+    : Math.max(MAX_PHOTO_FRAMES, frame(shot.end) - frame(shot.start));
+
+function show(
+  shot: Shot,
+  start: number,
+  end: number,
+  media_id: string,
+  src_in: number,
+  lengths: Lengths,
+): Shot | null {
+  const frames = end - start;
+  const seconds = frames / FPS;
+  const length = lengths.get(media_id);
+  if (length === undefined || frames < MIN_FRAMES) return null;
+  const times = { start: round(start / FPS), end: round(end / FPS) };
+  if (length === null) {
+    if (frames > longestPhoto(shot)) return null;
+    return { id: shot.id, media_id, ...times, src_in: 0, src_out: 0 };
+  }
+  if (seconds > length + 1e-4) return null;
+  const from = Math.max(0, Math.min(src_in, length - seconds));
+  return {
+    id: shot.id,
+    media_id,
+    ...times,
+    src_in: round(from),
+    src_out: round(from + seconds),
+  };
+}
+
+export const seconds = ({ start, end }: Shot) => end - start;
+export const fits = (shot: Shot, length: number | null) =>
+  length === null
+    ? frame(shot.end) - frame(shot.start) <= longestPhoto(shot)
+    : seconds(shot) <= length + 1e-4;
+
+/**
+ * Shows a file instead. A video is shown from the middle of its longest part that isn't in the
+ * reel yet, as people often start and stop shakily.
+ */
+export function swap(
+  shots: Shot[],
+  shot: Shot,
+  { id, seconds: length }: Picture,
+): EditOp {
+  const op = { op: "replace_slot", slot: shot.id, media_id: id } as const;
+  if (length === null) return { ...op, src_in: 0 };
+  const shown = shots
+    .filter((one) => one.media_id === id && one.id !== shot.id)
+    .sort((a, b) => a.src_in - b.src_in);
+  let [from, to, end] = [0, 0, 0];
+  for (const next of [...shown.map((one) => one.src_in), length]) {
+    if (next - end > to - from) [from, to] = [end, next];
+    end = Math.max(end, shown.find((one) => one.src_in === next)?.src_out ?? 0);
+  }
+  if (to - from < seconds(shot)) [from, to] = [0, length];
+  return { ...op, src_in: Math.max(0, (from + to - seconds(shot)) / 2) };
+}
+
+/** Which files can be shown in place of a shot's own. Those not in the reel come first. */
+export function othersFor(
+  shots: Shot[],
+  shot: Shot,
+  pictures: Picture[],
+): Picture[] {
+  const at = shots.indexOf(shot);
+  const beside = [shots[at - 1]?.media_id, shots[at + 1]?.media_id];
+  const used = new Set(shots.map((one) => one.media_id));
+  return pictures
+    .filter(
+      (one) =>
+        !one.leftOut &&
+        one.id !== shot.media_id &&
+        fits(shot, one.seconds) &&
+        !(one.seconds === null && beside.includes(one.id)),
+    )
+    .sort((a, b) => Number(used.has(a.id)) - Number(used.has(b.id)));
+}
+
+/**
+ * Makes a shot end one hit later or earlier, or null if it can't. The last shot ends with the
+ * reel, so that one starts earlier or later instead.
+ */
+export function stretch(
+  shots: Shot[],
+  id: string,
+  longer: boolean,
+  lengths: Lengths,
+  hits: Set<number>,
+): { op: EditOp; shots: Shot[] } | null {
+  const at = shots.findIndex((shot) => shot.id === id);
+  const isLast = at === shots.length - 1;
+  const shot = shots[isLast ? at - 1 : at];
+  if (!shot) return null;
+  const later = longer !== isLast;
+  const now = frame(shot.end);
+  const cuts = [...new Set([...hits, ...shots.map(({ end }) => frame(end))])]
+    .filter((cut) => (later ? cut > now : cut < now))
+    .sort((a, b) => (later ? a - b : b - a));
+  for (const cut of cuts) {
+    const op: EditOp = {
+      op: "resize_slot",
+      slot: shot.id,
+      end: round(cut / FPS),
+    };
+    const after = applyOp(shots, op, lengths, hits);
+    if (after?.some((one) => one.id === id)) return { op, shots: after };
+  }
+  return null;
+}
+
+/**
+ * For each shot of a file that is left out: the unused file taken closest to it. `missing`
+ * counts the shots for which there is none.
+ */
+export function fillGaps(
+  shots: Shot[],
+  pictures: Picture[],
+): { ops: EditOp[]; missing: number } {
+  const used = new Set(shots.map((shot) => shot.media_id));
+  const ops: EditOp[] = [];
+  let missing = 0;
+  // The longest first, because the fewest files fit there.
+  const gaps = [...shots].sort((a, b) => seconds(b) - seconds(a));
+  for (const shot of gaps) {
+    const at = pictures.findIndex(({ id }) => id === shot.media_id);
+    if (!pictures[at]?.leftOut) continue;
+    let best: number | null = null;
+    pictures.forEach((one, n) => {
+      if (one.leftOut || used.has(one.id) || !fits(shot, one.seconds)) return;
+      if (best === null || Math.abs(n - at) < Math.abs(best - at)) best = n;
+    });
+    if (best === null) missing++;
+    else {
+      used.add(pictures[best]!.id);
+      ops.push(swap(shots, shot, pictures[best]!));
+    }
+  }
+  return { ops, missing };
+}
+
+/**
+ * What to store for a change that was made to `shots`, which show `fills` already: the change,
+ * after the fills it builds on. Those become the user's own choice.
+ */
+export function withFills(
+  shots: Shot[],
+  op: EditOp,
+  fills: EditOp[],
+  lengths: Lengths,
+  hits: Set<number>,
+): EditOp[] {
+  if (op.op === "replace_slot") return [op];
+  const after = applyOp(shots, op, lengths, hits) ?? shots;
+  const same = new Set(after.filter((shot) => shots.includes(shot)));
+  const untouched = new Set([...same].map(({ id }) => id));
+  return [...fills.filter(({ slot }) => !untouched.has(slot)), op];
+}

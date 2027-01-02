@@ -1,7 +1,9 @@
 "use server";
 
+import type { EditOps } from "@reelmaker/schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseFolder } from "@/lib/drive";
 import { projectProblem } from "@/lib/projects";
 import { hasArrived, signRead, signWhole } from "@/lib/storage/sign";
 import { createClient } from "@/lib/supabase/server";
@@ -39,6 +41,25 @@ export async function removeFile(media: string): Promise<boolean> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("remove_upload", { media });
   return !error;
+}
+
+/** Leaves a file out of the next reel, or takes it back. Returns whether that worked. */
+export async function leaveOut(media: string, out: boolean): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .rpc("leave_out", { media, out_of_reel: out })
+    .then(async (answer) =>
+      answer.error
+        ? answer
+        : supabase
+            .from("media_items")
+            .select("project_id")
+            .eq("id", media)
+            .single(),
+    );
+  if (error) return false;
+  revalidatePath(`/projects/${data.project_id}`);
+  return true;
 }
 
 const SONG_PROBLEMS = ["rights_required", "bad_title", "empty", "too_big"];
@@ -81,22 +102,22 @@ export async function finishSong(
   return true;
 }
 
-/** Saves which part of the song the reel uses, and returns to the project. */
+/** Saves which part of the song the reel uses. Returns whether that worked. */
 export async function chooseSection(
   project: string,
   key: string,
-  form: FormData,
-) {
+  start: number,
+): Promise<boolean> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("choose_section", {
     project,
     key,
-    start_s: Number(form.get("start")),
+    start_s: start,
   });
-  // Not found: the song was replaced in the meantime. The project page shows the new one.
-  if (error && error.message !== "not_found")
-    throw new Error("Could not save the part", { cause: error });
-  redirect(`/projects/${project}`);
+  if (error) console.error("Could not save the part", error);
+  // Also if the song was replaced in the meantime. The page then shows the new one.
+  revalidatePath(`/projects/${project}`);
+  return !error;
 }
 
 /** A new link to play the user's song, or null if it was replaced. */
@@ -137,7 +158,12 @@ export async function chooseCuts(
   return "saved";
 }
 
-const REEL_PROBLEMS = ["still_preparing", "no_song", "no_media"];
+const REEL_PROBLEMS = [
+  "still_importing",
+  "still_preparing",
+  "no_song",
+  "no_media",
+];
 
 /** Asks for the reel. Returns the code of a problem, if any. */
 export async function makeReel(project: string): Promise<string | null> {
@@ -147,4 +173,52 @@ export async function makeReel(project: string): Promise<string | null> {
   if (!error) return null;
   if (REEL_PROBLEMS.includes(error.message)) return error.message;
   throw new Error("Could not ask for the reel", { cause: error });
+}
+
+/** Asks for the reel with changes to single shots. Returns the code of a problem, if any. */
+export async function editReel(
+  project: string,
+  version: string,
+  ops: EditOps,
+): Promise<string | null> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("edit_reel", { project, version, ops });
+  revalidatePath(`/projects/${project}`);
+  if (!error) return null;
+  if (["reel_changed", "song_changed", "bad_edit"].includes(error.message))
+    return error.message;
+  throw new Error("Could not change the reel", { cause: error });
+}
+
+/** Starts copying a shared Google Drive folder. Returns the code of a problem, if any. */
+export async function importDrive(
+  project: string,
+  link: string,
+): Promise<string | null> {
+  const found = parseFolder(link);
+  if (!found) return "bad_link";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("import_drive", {
+    project,
+    folder: found.folder,
+    resource_key: found.resourceKey,
+  });
+  revalidatePath(`/projects/${project}`);
+  // If another import is running, the page now shows that one.
+  if (!error || error.message === "already_importing") return null;
+  if (error.message === "bad_link") return error.message;
+  throw new Error("Could not start the import", { cause: error });
+}
+
+export type PhotoAnswer = FileAnswer | { id: string; done: true };
+
+/** Registers files chosen in Google Photos. The answers come back in the same order. */
+export async function addPhotos(
+  project: string,
+  files: { name: string; type: string; ref: string; time: string | null }[],
+): Promise<PhotoAnswer[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("add_photos", { project, files });
+  if (error) throw new Error("Could not add the photos", { cause: error });
+  return data;
 }
