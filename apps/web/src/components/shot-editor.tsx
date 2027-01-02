@@ -331,7 +331,10 @@ export function ShotEditor({
       <dialog
         ref={dialog}
         aria-label="Change a shot"
-        onClose={() => setOpen(null)}
+        onClose={(event) => {
+          // This can come late, when another shot is open already.
+          if (!event.currentTarget.open) setOpen(null);
+        }}
         className="m-auto w-[min(94vw,52rem)] rounded-2xl p-4 backdrop:bg-deep/80 md:p-6"
       >
         {shot && file && (
