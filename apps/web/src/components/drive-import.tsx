@@ -2,7 +2,12 @@
 
 import { type FormEvent, useState, useTransition } from "react";
 import { importDrive } from "@/app/projects/actions";
-import { type DriveImport, driveProblem, refusal } from "@/lib/drive";
+import {
+  type DriveImport,
+  driveProblem,
+  importSummary,
+  refusal,
+} from "@/lib/drive";
 
 /** Copies a shared Google Drive folder into the project, without the user's phone. */
 export function DriveFolder({
@@ -64,10 +69,7 @@ export function DriveFolder({
       </details>
       {failed && <p role="alert">{driveProblem(failed)}</p>}
       {last?.state === "done" && !problem && (
-        <p role="status">
-          Your Google Drive folder is copied. You can turn off sharing for it
-          now.
-        </p>
+        <p role="status">{importSummary(last)}</p>
       )}
       {!!last?.refused?.length && (
         <ul className="flex flex-col gap-1">
@@ -76,6 +78,7 @@ export function DriveFolder({
               <b>{name}</b>: {refusal(problem)}
             </li>
           ))}
+          {!!last.unnamed && <li>And {last.unnamed} more.</li>}
         </ul>
       )}
     </div>

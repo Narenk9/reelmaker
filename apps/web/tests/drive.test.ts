@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { driveProblem, parseFolder, refusal } from "../src/lib/drive";
+import {
+  driveProblem,
+  importSummary,
+  parseFolder,
+  refusal,
+} from "../src/lib/drive";
 import { canRemove, fileState } from "../src/lib/files";
+import { reelProblem } from "../src/lib/reels";
 
 const root = new URL("../../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -35,10 +41,10 @@ test("every problem is explained", () => {
   );
   const raised = [...sql.matchAll(/raise exception '(\w+)'/g)]
     .map((match) => match[1]!)
-    .filter((code) => code !== "not_found");
+    .filter((code) => code === "bad_link");
   const failed = [...worker.matchAll(/"state": "failed", "problem": "(\w+)"/g)];
   const codes = [...raised, ...failed.map((match) => match[1]!)];
-  expect(new Set(codes).size).toBe(4);
+  expect(new Set(codes).size).toBe(3);
   for (const code of codes)
     expect(driveProblem(code), code).not.toBe(driveProblem("gave_up"));
   expect(refusal("not_downloadable")).not.toBe(refusal("unknown"));
@@ -48,4 +54,18 @@ test("a file on its way from Drive isn't called missing", () => {
   const state = fileState("pending", null, "drive");
   expect(state).not.toBe(fileState("pending", null, "device"));
   expect(canRemove({ id: "1", name: "a", state })).toBe(false);
+});
+
+test("the summary only promises what was copied", () => {
+  const refused = [{ name: "a", problem: "too_many" }];
+  const say = (copied: number, more = false, left = refused) =>
+    importSummary({ state: "done", copied, refused: left, more });
+  expect(say(0)).toContain("couldn't");
+  expect(say(3, false, [])).toMatch(/^3 files are copied.*now\.$/);
+  expect(say(1)).toContain("Not everything");
+  expect(say(200, true)).toContain("more than we can copy");
+});
+
+test("a reel waits for the files from Drive", () => {
+  expect(reelProblem("still_importing")).not.toBe(reelProblem(null));
 });

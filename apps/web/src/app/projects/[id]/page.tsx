@@ -54,15 +54,18 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const song = audio.data;
   const statuses = media.data!.map((file) => file.status as string);
   const isPreparing = statuses.includes("uploaded");
-  const notReady = isPreparing
-    ? "still_preparing"
-    : !statuses.includes("ingested")
-      ? "no_media"
-      : song?.status !== "analyzed"
-        ? song?.status === "uploaded"
-          ? "no_song"
-          : "add_song"
-        : null;
+  const isImporting = project.data.import?.state === "running";
+  const notReady = isImporting
+    ? "still_importing"
+    : isPreparing
+      ? "still_preparing"
+      : !statuses.includes("ingested")
+        ? "no_media"
+        : song?.status !== "analyzed"
+          ? song?.status === "uploaded"
+            ? "no_song"
+            : "add_song"
+          : null;
 
   const samePart =
     song?.key === reel?.data?.key &&
@@ -100,7 +103,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
         }
       />
       {(isPreparing ||
-        project.data.import?.state === "running" ||
+        isImporting ||
         song?.status === "uploaded" ||
         status === "exporting") && <AutoRefresh />}
     </>

@@ -138,7 +138,12 @@ export async function chooseCuts(
   return "saved";
 }
 
-const REEL_PROBLEMS = ["still_preparing", "no_song", "no_media"];
+const REEL_PROBLEMS = [
+  "still_importing",
+  "still_preparing",
+  "no_song",
+  "no_media",
+];
 
 /** Asks for the reel. Returns the code of a problem, if any. */
 export async function makeReel(project: string): Promise<string | null> {
@@ -164,8 +169,8 @@ export async function importDrive(
     resource_key: found.resourceKey,
   });
   revalidatePath(`/projects/${project}`);
-  if (!error) return null;
-  if (["bad_link", "already_importing"].includes(error.message))
-    return error.message;
+  // If another import is running, the page now shows that one.
+  if (!error || error.message === "already_importing") return null;
+  if (error.message === "bad_link") return error.message;
   throw new Error("Could not start the import", { cause: error });
 }

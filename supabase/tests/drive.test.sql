@@ -24,18 +24,32 @@ select throws_ok($$select import_drive('10000000-0000-0000-0000-000000000001', '
 select lives_ok($$select import_drive('10000000-0000-0000-0000-000000000001', 'folder-123456')$$, 'the owner can import');
 select throws_ok($$select import_drive('10000000-0000-0000-0000-000000000001', 'folder-123456')$$,
   'P0001', 'already_importing', 'one import at a time');
+select throws_ok($$select make_reel('10000000-0000-0000-0000-000000000001')$$,
+  'P0001', 'still_importing', 'no reel while files are still coming');
+select throws_ok($$select end_import('10000000-0000-0000-0000-000000000001', 'x', '{}')$$,
+  '42501', null, 'users cannot end an import');
 select throws_ok($$select register_media('10000000-0000-0000-0000-000000000001', '[]', 'drive')$$,
   '42501', null, 'users cannot register files without the owner check');
 select throws_ok($$select finish_import('10000000-0000-0000-0000-000000000001')$$,
   '42501', null, 'users cannot finish files for the worker');
 
 reset role;
-select register_media('10000000-0000-0000-0000-000000000001',
-  '[{"name": "a.jpg", "type": "image/jpeg", "bytes": 9}]', 'drive');
+set local role authenticated;
+select add_media('10000000-0000-0000-0000-000000000001', '[{"name": "b.jpg", "type": "image/jpeg", "bytes": 7}]');
+reset role;
+select is(register_media('10000000-0000-0000-0000-000000000001',
+  '[{"name": "a.jpg", "type": "image/jpeg", "bytes": 9, "ref": "1"},
+    {"name": "a.jpg", "type": "image/jpeg", "bytes": 9, "ref": "2"},
+    {"name": "b.jpg", "type": "image/jpeg", "bytes": 7, "ref": "3"}]', 'drive') #>> '{2,problem}',
+  'already_added', 'a file that the phone is uploading is left to the phone');
+select is((select count(*)::int from media_items where source = 'drive'), 2,
+  'two Drive files may have the same name and size');
 update jobs set status = 'dead' where type = 'drive';
 select is((select payload from jobs where type = 'drive'),
   '{"project_id": "10000000-0000-0000-0000-000000000001"}', 'the link is not kept');
-select is_empty('select 1 from media_items', 'files that never came make room again');
+select results_eq('select filename from media_items', $$values ('b.jpg')$$,
+  'files that never came make room again, and the phone''s file stays');
+select is((select import ->> 'state' from projects), 'failed', 'the import has ended');
 select is((select import ->> 'problem' from projects), 'gave_up', 'the user hears that it failed');
 set local role authenticated;
 select lives_ok($$select import_drive('10000000-0000-0000-0000-000000000001', 'folder-123456')$$, 'and can try again');

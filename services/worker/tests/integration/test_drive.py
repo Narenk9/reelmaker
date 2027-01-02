@@ -11,6 +11,7 @@ import pytest
 
 from reelmaker_worker.jobs import runner
 from reelmaker_worker.jobs.handlers import drive as handler
+from reelmaker_worker.sources import drive as source
 from reelmaker_worker.sources.drive import FOLDER, Drive, NotShared
 from tests.integration.conftest import OWNER, PROJECT, Db, MemoryStorage, as_user
 
@@ -89,13 +90,28 @@ def google(monkeypatch: pytest.MonkeyPatch) -> Iterator[Drive]:
 
 
 def test_every_folder_and_page_is_read(google: Drive) -> None:
-    assert [f.id for f in google.files(TRIP, None)] == ["a.jpg", "notes", "b.HEIC", "c.mov"]
+    assert [f.id for f in google.read(TRIP, None).files] == ["a.jpg", "notes", "b.HEIC", "c.mov"]
     assert any(h.get("X-Goog-Drive-Resource-Keys") == "day-2/rk" for h in Google.seen)
 
 
 def test_a_private_folder_is_not_shared(google: Drive) -> None:
     with pytest.raises(NotShared):
-        list(google.files("someone-elses", None))
+        google.read("someone-elses", None)
+
+
+def test_a_closed_folder_inside_is_named(google: Drive) -> None:
+    del Google.folders["day-2"]
+    found = google.read(TRIP, None)
+    assert (found.closed, len(found.files)) == (["Day 2"], 3)
+
+
+def test_more_than_the_limit_is_said(google: Drive, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert not google.read(TRIP, None).more
+    monkeypatch.setattr(source, "MAX_FILES", 2)
+    assert google.read(TRIP, None).more
+    monkeypatch.undo()
+    monkeypatch.setattr(source, "MAX_FOLDERS", 1)
+    assert google.read(TRIP, None).more
 
 
 def ask(db: Db, folder: str = TRIP) -> None:
@@ -120,7 +136,14 @@ def test_a_folder_is_copied(db: Db, storage: MemoryStorage) -> None:
     ask(db)
     assert runner.drain(db, storage, "w1") == 4, "the import, and one file each to prepare"
     result, files = found(db)
-    assert result == {"state": "done", "refused": [{"name": "notes", "problem": "type"}]}
+    assert result.pop("id")
+    assert result == {
+        "state": "done",
+        "copied": 3,
+        "refused": [{"name": "notes", "problem": "type"}],
+        "unnamed": 0,
+        "more": False,
+    }
     assert files == {"a.jpg": "uploaded", "b.HEIC": "uploaded", "c.mov": "uploaded"}
     assert sorted(storage.files.values()) == [b"12345", b"12345", b"1234567"]
     assert all(key.startswith(f"projects/{PROJECT}/originals/") for key in storage.files)
@@ -140,11 +163,11 @@ def test_a_file_google_keeps_back_is_named(db: Db, storage: MemoryStorage) -> No
 
 @pytest.mark.usefixtures("only_drive")
 def test_a_second_try_goes_on(db: Db, storage: MemoryStorage) -> None:
-    Google.fails["c.mov"] = (403, "userRateLimitExceeded")
+    Google.fails["a.jpg"] = (403, "userRateLimitExceeded")
     ask(db)
     runner.drain(db, storage, "w1")
     result, files = found(db)
-    assert (result["state"], files["a.jpg"], files["c.mov"]) == ("running", "uploaded", "pending")
+    assert (result["state"], files["c.mov"], files["a.jpg"]) == ("running", "uploaded", "pending")
     error = db.execute("select error from jobs where type = 'drive'").fetchone()
     assert error and "secret-key" not in error[0] and TRIP not in error[0]
 
@@ -154,7 +177,7 @@ def test_a_second_try_goes_on(db: Db, storage: MemoryStorage) -> None:
     result, files = found(db)
     assert result["state"] == "done"
     assert [r["name"] for r in result["refused"]] == ["notes"], "its own files are no news"
-    assert files["c.mov"] == "uploaded" and storage.writes == 3
+    assert files["a.jpg"] == "uploaded" and storage.writes == 3
 
 
 @pytest.mark.usefixtures("only_drive")
@@ -165,4 +188,37 @@ def test_a_folder_without_files(db: Db, storage: MemoryStorage, folder: str, pro
     Google.folders["empty-one-1"] = []
     ask(db, folder)
     runner.drain(db, storage, "w1")
-    assert found(db)[0] == {"state": "failed", "problem": problem}
+    result, _ = found(db)
+    assert (result["state"], result["problem"]) == ("failed", problem)
+
+
+@pytest.mark.usefixtures("only_drive")
+def test_the_last_try_names_what_did_not_come(db: Db, storage: MemoryStorage) -> None:
+    Google.fails["a.jpg"] = (500, "backendError")
+    ask(db)
+    db.execute("update jobs set attempts = max_attempts - 1")
+    runner.drain(db, storage, "w1")
+    result, files = found(db)
+    assert {"name": "a.jpg", "problem": "not_downloadable"} in result["refused"]
+    assert (result["copied"], set(files)) == (2, {"b.HEIC", "c.mov"})
+
+
+@pytest.mark.usefixtures("only_drive")
+def test_sharing_turned_off_between_tries(db: Db, storage: MemoryStorage) -> None:
+    Google.fails["a.jpg"] = (500, "backendError")
+    ask(db)
+    runner.drain(db, storage, "w1")
+    Google.folders.clear()
+    db.execute("update jobs set run_after = now() where status = 'queued'")
+    runner.drain(db, storage, "w1")
+    result, files = found(db)
+    assert result["problem"] == "not_shared"
+    assert set(files) == {"b.HEIC", "c.mov"}, "nothing keeps waiting"
+
+
+@pytest.mark.usefixtures("only_drive")
+def test_an_import_that_ended_is_left_alone(db: Db, storage: MemoryStorage) -> None:
+    ask(db)
+    db.execute("""update projects set import = '{"id": "newer", "state": "running"}'""")
+    runner.drain(db, storage, "w1")
+    assert found(db) == ({"id": "newer", "state": "running"}, {})
