@@ -13,9 +13,15 @@ const PROBLEMS: Record<string, string> = {
 };
 const PREPARING = "Preparing…";
 const READY = "Ready";
+const COPYING = "Copying…";
 
 /** What to tell the user about a stored file. */
-export function fileState(status: string, error: string | null): string {
+export function fileState(
+  status: string,
+  error: string | null,
+  source = "device",
+): string {
+  if (status === "pending" && source === "drive") return COPYING;
   if (status === "pending") return NOT_UPLOADED;
   if (status === "uploaded") return PREPARING;
   if (status === "ingested" || status === "analyzed") return READY;
@@ -25,7 +31,7 @@ export function fileState(status: string, error: string | null): string {
 }
 
 export const canRemove = ({ state }: Row) =>
-  ![UPLOADED, PREPARING, READY].includes(state);
+  ![UPLOADED, PREPARING, READY, COPYING].includes(state);
 
 const isMoving = (state: string) => state === WAITING || state.endsWith("%");
 
