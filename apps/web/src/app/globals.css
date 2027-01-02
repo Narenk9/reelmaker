@@ -1,1 +1,77 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --color-ink: #251a2b;
+  --color-soft: #6b5f70;
+  --color-line: #eaddd8;
+  --color-tint: #fff1ec;
+  --color-main: #d63a20;
+  --color-main-dark: #b92d16;
+  --color-deep: #3b1530;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-white text-ink;
+  }
+  button,
+  summary {
+    @apply cursor-pointer disabled:cursor-default;
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-blue-600;
+  }
+  h1,
+  h2 {
+    @apply text-3xl leading-tight font-extrabold tracking-tight break-words;
+  }
+  [role="alert"] {
+    @apply font-medium text-main-dark;
+  }
+}
+
+@layer components {
+  .btn,
+  .btn-main {
+    @apply inline-flex min-h-12 items-center justify-center rounded-xl border-2 px-6 py-2 text-center font-bold transition-colors disabled:opacity-40;
+  }
+  .btn {
+    @apply border-line bg-white text-ink hover:border-main disabled:hover:border-line;
+  }
+  .btn-main {
+    @apply border-main bg-main text-white hover:border-main-dark hover:bg-main-dark disabled:hover:border-main disabled:hover:bg-main;
+  }
+  .chip {
+    @apply inline-flex min-h-11 items-center rounded-full border-2 border-line px-4 font-semibold transition-colors hover:border-main aria-pressed:border-deep aria-pressed:bg-deep aria-pressed:text-white;
+  }
+  .field {
+    @apply w-full rounded-xl border-2 border-line bg-white p-3 font-normal;
+  }
+  .link {
+    @apply font-semibold text-main-dark underline;
+  }
+  .card {
+    @apply rounded-2xl bg-tint p-5;
+  }
+  /* A way to add files. */
+  .tile {
+    @apply flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-line p-3.5 text-left font-bold transition-colors hover:border-main;
+  }
+}
+
+/* A slider whose handle is as wide as the part of the video it chooses. */
+.moment {
+  @apply h-14 w-full cursor-grab appearance-none rounded-xl bg-tint active:cursor-grabbing;
+}
+.moment::-webkit-slider-thumb {
+  @apply h-14 appearance-none rounded-xl border-4 border-main bg-main/25;
+  width: var(--part);
+}
+.moment::-moz-range-thumb {
+  @apply box-border h-14 rounded-xl border-4 border-solid border-main bg-main/25;
+  width: var(--part);
+}
