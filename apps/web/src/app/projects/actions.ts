@@ -174,3 +174,16 @@ export async function importDrive(
   if (error.message === "bad_link") return error.message;
   throw new Error("Could not start the import", { cause: error });
 }
+
+export type PhotoAnswer = FileAnswer | { id: string; done: true };
+
+/** Registers files chosen in Google Photos. The answers come back in the same order. */
+export async function addPhotos(
+  project: string,
+  files: { name: string; type: string; ref: string }[],
+): Promise<PhotoAnswer[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("add_photos", { project, files });
+  if (error) throw new Error("Could not add the photos", { cause: error });
+  return data;
+}

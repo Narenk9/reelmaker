@@ -31,7 +31,11 @@ def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
             sha256 = hashlib.file_digest(file, "sha256").hexdigest()
         try:
             # The database allows each checksum once per project, so of two copies only one wins.
-            conn.execute("update media_items set sha256 = %s where id = %s", (sha256, media_id))
+            # The size so far is what the browser said.
+            conn.execute(
+                "update media_items set sha256 = %s, bytes = %s where id = %s",
+                (sha256, original.stat().st_size, media_id),
+            )
             made = prepare(original, folder)
         except UniqueViolation:
             return _skip(conn, media_id, "duplicate")

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { DriveFolder } from "@/components/drive-import";
+import { GooglePhotos } from "@/components/google-photos";
 import { ReelMaker } from "@/components/reel-maker";
 import { SongUpload } from "@/components/song-upload";
 import { Uploader } from "@/components/uploader";
@@ -81,6 +82,12 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
       <h1 className="text-2xl font-semibold break-words">{title}</h1>
       <Uploader projectId={id} saved={saved}>
         <DriveFolder projectId={id} last={project.data.import} />
+        {process.env.GOOGLE_CLIENT_ID && (
+          <GooglePhotos
+            projectId={id}
+            clientId={process.env.GOOGLE_CLIENT_ID}
+          />
+        )}
       </Uploader>
       <SongUpload projectId={id} song={song} />
       <ReelMaker

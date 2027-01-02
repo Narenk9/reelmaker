@@ -14,6 +14,7 @@ const PROBLEMS: Record<string, string> = {
 const PREPARING = "Preparing…";
 const READY = "Ready";
 const COPYING = "Copying…";
+const NOT_COPIED = "Not copied from Google Photos yet.";
 
 /** What to tell the user about a stored file. */
 export function fileState(
@@ -22,6 +23,7 @@ export function fileState(
   source = "device",
 ): string {
   if (status === "pending" && source === "drive") return COPYING;
+  if (status === "pending" && source === "photos") return NOT_COPIED;
   if (status === "pending") return NOT_UPLOADED;
   if (status === "uploaded") return PREPARING;
   if (status === "ingested" || status === "analyzed") return READY;
