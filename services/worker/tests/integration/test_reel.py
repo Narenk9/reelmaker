@@ -226,3 +226,38 @@ def test_it_waits_until_everything_is_there(db: Db, change: str, reason: str) ->
     db.execute(change)  # pyright: ignore[reportArgumentType, reportCallIssue]
     with pytest.raises(psycopg.errors.RaiseException, match=reason):
         ask(db)
+
+
+def test_a_file_left_out_is_gone_and_comes_back(db: Db, storage: MemoryStorage) -> None:
+    def shown() -> tuple[Any, set[str]]:
+        runner.drain(db, storage, "w1")
+        version, edl = one(
+            db,
+            "select v.id, v.edl from projects p join edit_versions v on v.id = current_version_id",
+        )
+        return version, {slot["media_id"] for slot in edl["slots"]}
+
+    ask(db)
+    first, before = shown()
+    gone = sorted(before)[0]
+    with as_user(db, OWNER):
+        db.execute("select leave_out(%s, true)", (gone,))
+    ask(db)
+    second, after = shown()
+    assert second != first
+    assert after == before - {gone}
+    assert (
+        set(
+            one(
+                db,
+                "select payload -> 'keep' from jobs where status = 'succeeded'"
+                " and payload -> 'keep' <> '[]'",
+            )[0]
+        )
+        == after
+    )
+
+    with as_user(db, OWNER):
+        db.execute("select leave_out(%s, false)", (gone,))
+    ask(db)
+    assert shown()[0] == first, "the same choice gives the same reel"

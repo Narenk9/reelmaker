@@ -16,7 +16,7 @@ import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { PART_BYTES } from "./parts";
 
-const LINK_SECONDS = 15 * 60;
+export const LINK_SECONDS = 15 * 60;
 
 /** A file that the database has already allowed this user to upload. */
 export type PendingFile = { key: string; bytes: number };
