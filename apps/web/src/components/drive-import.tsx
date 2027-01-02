@@ -38,7 +38,7 @@ export function DriveFolder({
   const failed = problem ?? (last?.state === "failed" ? last.problem : null);
   return (
     <div className="flex flex-col gap-3">
-      <details open={!!failed || undefined}>
+      <details open={!!problem || undefined}>
         <summary className="tile">
           <SourceLabel
             icon="folder"

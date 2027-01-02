@@ -294,12 +294,9 @@ export function Uploader({
   const unready = rows.filter((row) => row.state !== READY);
   const waiting = waitingFor(rows);
   return (
-    <div className="grid items-start gap-8 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-      <div className="flex flex-col gap-3">
-        <h2>Photos and videos</h2>
-        <p className="text-soft">
-          Add your trip. Untick anything you don&apos;t want in the reel.
-        </p>
+    <div className="flex flex-col gap-4 md:h-full">
+      <h2 className="md:sr-only">Photos and videos</h2>
+      <div className="grid items-start gap-3 md:grid-cols-3">
         <label className="tile focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-blue-600">
           <SourceLabel
             icon="device"
@@ -319,6 +316,8 @@ export function Uploader({
           />
         </label>
         {children}
+      </div>
+      <div className="flex flex-col gap-3 empty:hidden">
         {busy && (
           <p className="card">
             Keep this page open while your files upload. If you leave, the
@@ -348,10 +347,10 @@ export function Uploader({
           </details>
         )}
       </div>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 md:min-h-72 md:flex-1">
         {pictures.length > 0 ? (
           <>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {KINDS.map((name) => (
                 <button
                   key={name}
@@ -362,11 +361,17 @@ export function Uploader({
                   {name} {ofKind(pictures, name).length}
                 </button>
               ))}
+              <p className="text-soft md:ml-auto">
+                Untick anything you don&apos;t want in the reel.
+              </p>
             </div>
-            <MediaGrid pictures={ofKind(pictures, kind)} />
+            {/* On a wide screen only the pictures scroll, and the rest stays in sight. */}
+            <div className="md:min-h-0 md:flex-1 md:overflow-y-auto md:rounded-2xl md:border-2 md:border-line md:p-3">
+              <MediaGrid pictures={ofKind(pictures, kind)} />
+            </div>
           </>
         ) : (
-          <p className="card py-16 text-center text-soft">
+          <p className="card grid place-items-center py-16 text-center text-soft md:flex-1">
             Your photos and videos will show up here.
           </p>
         )}

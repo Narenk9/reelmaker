@@ -97,7 +97,7 @@ export function StepByStep({
           </h1>
           <nav
             aria-label="Steps"
-            className="flex w-full justify-between gap-1 md:w-auto md:flex-1 md:justify-center"
+            className="flex w-full justify-between gap-1 md:w-auto md:flex-1 md:justify-evenly"
           >
             {STEPS.map((name, n) => (
               <button
@@ -124,7 +124,7 @@ export function StepByStep({
             ))}
           </nav>
         </header>
-        <main className="min-h-0 flex-1 overflow-clip">
+        <main className="relative min-h-0 flex-1 overflow-clip">
           <div
             className="flex h-full transition-transform duration-500 ease-out motion-reduce:transition-none"
             style={{ transform: `translateX(-${step * 100}%)` }}
@@ -138,14 +138,27 @@ export function StepByStep({
                 aria-label={STEPS[n]}
                 tabIndex={-1}
                 inert={n !== step}
-                className="h-full w-full shrink-0 overflow-y-auto px-4 py-6 outline-none md:px-8 md:py-8"
+                className="h-full w-full shrink-0 overflow-y-auto px-4 py-6 outline-none md:px-24"
               >
-                <div className="mx-auto max-w-6xl">{slide}</div>
+                <div className="mx-auto max-w-7xl md:h-full">{slide}</div>
               </section>
             ))}
           </div>
+          {/* A wide screen has room for arrows at the sides. A phone has the buttons below. */}
+          <Arrow
+            name="Back"
+            className="left-5"
+            disabled={step === FILES}
+            onClick={() => go(step - 1)}
+          />
+          <Arrow
+            name="Next"
+            className="right-5"
+            disabled={step >= last}
+            onClick={() => go(step + 1)}
+          />
         </main>
-        <footer className="flex items-center justify-between gap-4 border-t border-line px-4 py-3 md:px-8">
+        <footer className="flex items-center justify-between gap-4 border-t border-line px-4 py-3 md:hidden">
           <button
             className="btn"
             disabled={step === FILES}
@@ -153,9 +166,7 @@ export function StepByStep({
           >
             Back
           </button>
-          <p className="text-center text-sm text-soft md:text-base">
-            {notes[step]}
-          </p>
+          <p className="text-center text-sm text-soft">{notes[step]}</p>
           <button
             className={step < CHECK ? "btn-main" : "btn"}
             disabled={step >= last}
@@ -166,5 +177,29 @@ export function StepByStep({
         </footer>
       </div>
     </Steps>
+  );
+}
+
+function Arrow({
+  name,
+  className,
+  disabled,
+  onClick,
+}: {
+  name: "Back" | "Next";
+  className: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      aria-label={name}
+      title={name}
+      disabled={disabled}
+      onClick={onClick}
+      className={`absolute top-1/2 hidden size-14 -translate-y-1/2 place-items-center rounded-full shadow-lg transition-colors disabled:invisible md:grid ${className} ${name === "Next" ? "bg-main text-white hover:bg-main-dark" : "border-2 border-line bg-white hover:border-main"}`}
+    >
+      <Icon name={name === "Next" ? "next" : "back"} className="size-7" />
+    </button>
   );
 }
