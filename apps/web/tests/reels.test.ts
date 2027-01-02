@@ -6,7 +6,7 @@ import {
   filesSummary,
   mergeRows,
 } from "../src/lib/files";
-import { fileName, leftOut, reelProblem } from "../src/lib/reels";
+import { fileName, isShort, leftOut, reelProblem } from "../src/lib/reels";
 import { signRead } from "../src/lib/storage/sign";
 import { NOT_UPLOADED, UPLOADED, WAITING } from "../src/lib/uploads";
 
@@ -59,20 +59,23 @@ test("news from the server doesn't disturb running uploads", () => {
     row("b", UPLOADED),
     row("c", WAITING),
     row("gone", UPLOADED),
+    row("just arrived", UPLOADED),
   ];
   const saved = [
     row("a", NOT_UPLOADED),
     row("b", fileState("ingested", null)),
     row("old", NOT_UPLOADED),
+    row("just arrived", NOT_UPLOADED),
   ];
   const merged = mergeRows(shown, saved);
   expect(merged.map(({ id, state }) => [id, state])).toEqual([
     ["a", "40%"],
     ["b", "Ready"],
     ["old", NOT_UPLOADED],
+    ["just arrived", UPLOADED],
     ["c", WAITING],
   ]);
-  expect(filesSummary(merged)).toBe("1 of 4 files ready");
+  expect(filesSummary(merged)).toBe("1 of 5 files ready");
 });
 
 test("the user hears which files are left out", () => {
@@ -94,4 +97,11 @@ test("a saved video gets a safe name", async () => {
     "It's ट्र (no song).mp4",
   );
   expect(new URL(await signRead("k")).search).not.toContain("disposition");
+});
+
+test("only too few files are blamed for a short reel", () => {
+  const reel = { version: "v", start: 0, song: null };
+  expect(isShort({ ...reel, duration: 32, part: 60 })).toBe(true);
+  expect(isShort({ ...reel, duration: 58, part: 60 })).toBe(false);
+  expect(isShort({ ...reel, duration: 52, part: 53 })).toBe(false);
 });

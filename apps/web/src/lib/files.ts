@@ -31,11 +31,14 @@ const isMoving = (state: string) => state === WAITING || state.endsWith("%");
 
 /** The list from the database, except for the files that this screen is uploading. */
 export function mergeRows(shown: Row[], saved: Row[]): Row[] {
-  const moving = new Map(
-    shown.filter((row) => isMoving(row.state)).map((row) => [row.id, row]),
+  const byId = (rows: Row[]) => new Map(rows.map((row) => [row.id, row]));
+  const moving = byId(shown.filter((row) => isMoving(row.state)));
+  const here = byId(
+    shown.filter((row) => isMoving(row.state) || row.state === UPLOADED),
   );
   const merged = saved.map((row) => {
-    const mine = row.state === NOT_UPLOADED && moving.get(row.id);
+    // A file may have arrived after the database was asked.
+    const mine = row.state === NOT_UPLOADED && here.get(row.id);
     moving.delete(row.id);
     return mine || row;
   });

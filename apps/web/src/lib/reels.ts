@@ -5,7 +5,7 @@ const PROBLEMS: Record<string, string> = {
   no_song: "Your song isn't ready yet.",
   no_media: "Add some photos or videos first.",
   too_little_media:
-    "There isn't enough for a reel yet. Add a few more photos or videos.",
+    "There wasn't enough for a reel last time. Add a few more photos or videos, then try again.",
 };
 export const reelProblem = (code: string | null) =>
   PROBLEMS[code ?? ""] ??
@@ -18,6 +18,8 @@ export type Variant = (typeof VARIANTS)[number];
 export type Reel = {
   version: string;
   duration: number;
+  /** How long its part of the song is. */
+  part: number;
   /** Where its part of the song starts, in seconds. */
   start: number;
   /** Null if the project has another song by now. */
@@ -42,8 +44,8 @@ export function leftOut(statuses: string[]): string | null {
     : null;
 }
 
-/** ADR-0029: a full reel ends on the last downbeat of its minute, so up to a bar or so early. */
-export const isShort = (duration: number) => duration < 55;
+/** ADR-0029: a full reel ends on a downbeat, so up to a bar or so before its part of the song. */
+export const isShort = ({ duration, part }: Reel) => part - duration > 5;
 
 /** A name that every phone and computer can store. */
 export function fileName(title: string, variant: Variant): string {

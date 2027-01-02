@@ -59,6 +59,10 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
         ? "no_song"
         : null;
 
+  const samePart =
+    song?.key === reel?.data?.key &&
+    song?.start === Number(reel?.data?.start) &&
+    song.end !== null;
   const saved = media.data!.map(({ id, filename, status, error }) => ({
     id,
     name: filename,
@@ -81,6 +85,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
             ? {
                 version,
                 duration: Number(reel.data.duration),
+                part: samePart ? song!.end! - song!.start! : 60,
                 start: Number(reel.data.start),
                 song: song?.key === reel.data.key ? song!.title : null,
               }

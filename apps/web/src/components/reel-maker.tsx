@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { makeReel } from "@/app/projects/actions";
 import { isShort, type Reel, reelProblem, reelUrl } from "@/lib/reels";
 import { clock } from "@/lib/songs";
@@ -24,13 +24,19 @@ export function ReelMaker({
   note: string | null;
   reel: Reel | null;
 }) {
-  const [refused, setRefused] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [asking, startAsking] = useTransition();
   const making = status === "exporting";
 
   const ask = () =>
     startAsking(async () => {
-      setRefused(await makeReel(projectId).catch(() => "failed"));
+      // A refusal needs no words here: the page then shows what is missing.
+      setFailed(
+        await makeReel(projectId).then(
+          () => false,
+          () => true,
+        ),
+      );
     });
 
   return (
@@ -49,11 +55,11 @@ export function ReelMaker({
         </div>
       ) : (
         <>
-          {(refused || status === "failed") && (
-            <p role="alert">{reelProblem(refused ?? error)}</p>
+          {(failed || status === "failed") && (
+            <p role="alert">{reelProblem(failed ? null : error)}</p>
           )}
           {notReady ? (
-            !refused && <p>{reelProblem(notReady)}</p>
+            <p>{reelProblem(notReady)}</p>
           ) : (
             <>
               {note && <p>{note}</p>}
@@ -75,9 +81,25 @@ export function ReelMaker({
 
 function FinishedReel({ reel }: { reel: Reel }) {
   const { version, duration, start, song } = reel;
+  const video = useRef<HTMLVideoElement>(null);
+  const tries = useRef(0);
+
+  /** The browser may keep using a link that has expired. Carries on with a fresh one. */
+  function renew() {
+    if (++tries.current > 3) return;
+    const player = video.current!;
+    const { currentTime, paused } = player;
+    player.src = `${reelUrl(version, "with_audio")}?again=${Date.now()}`;
+    player.currentTime = currentTime;
+    if (!paused) player.play().catch(() => {});
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <video
+        ref={video}
+        onError={renew}
+        onTimeUpdate={() => (tries.current = 0)}
         className="mx-auto aspect-[9/16] max-h-[70dvh] rounded-lg bg-black"
         src={reelUrl(version, "with_audio")}
         aria-label="Your reel"
@@ -85,7 +107,7 @@ function FinishedReel({ reel }: { reel: Reel }) {
         playsInline
         preload="metadata"
       />
-      {isShort(duration) && (
+      {isShort(reel) && (
         <p>
           Your reel is {clock(duration)} long, because there wasn&apos;t enough
           to fill a minute. Add more photos or videos for a longer one.

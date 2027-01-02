@@ -8,9 +8,9 @@ import Uppy, {
   type UppyFile,
 } from "@uppy/core";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { addFiles, removeFile } from "@/app/projects/actions";
+import { useRefresh } from "@/components/auto-refresh";
 import { canRemove, filesSummary, mergeRows, type Row } from "@/lib/files";
 import { PART_BYTES } from "@/lib/storage/parts";
 import {
@@ -73,7 +73,7 @@ export function Uploader({
   projectId: string;
   saved: Row[];
 }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const [uppy] = useState(createUppy);
   const [rows, setRows] = useState(saved);
   const [lastSaved, setLastSaved] = useState(saved);
@@ -158,7 +158,7 @@ export function Uploader({
       if (uppy.getFiles().length > 0) return;
       letScreenSleep();
       setBusy(false);
-      router.refresh(); // Otherwise the Back button shows the list from before.
+      void refresh(); // Otherwise the Back button shows the list from before.
     };
     function retry(id: string) {
       if (uppy.getState().files[id]?.error)
@@ -200,7 +200,7 @@ export function Uploader({
       window.removeEventListener("online", resume);
       window.removeEventListener("beforeunload", warn);
     };
-  }, [uppy, router]);
+  }, [uppy, refresh]);
 
   async function choose(list: FileList) {
     const files = [...list];
@@ -242,10 +242,14 @@ export function Uploader({
       ...all.filter((row) => !ids.has(row.id)),
       ...ready.map(({ id, name, state }) => ({ id, name, state })),
     ]);
+    void refresh(); // The reel would leave these out for now, and the page says so.
     await Promise.all(
       ready.map(async ({ id, key, file }) => {
         // A file chosen again may have arrived just before the page was closed.
-        if (known.has(id) && (await finished(key))) return show(id, UPLOADED);
+        if (known.has(id) && (await finished(key))) {
+          show(id, UPLOADED);
+          return refresh();
+        }
         // Meanwhile the screen may have closed, or the same file may have been chosen again.
         if (!open.current || uppy.getFiles().some((other) => other.name === id))
           return;
@@ -265,7 +269,7 @@ export function Uploader({
   async function remove(id: string) {
     if (!(await removeFile(id).catch(() => false))) return setFailed(true);
     setRows((all) => all.filter((row) => row.id !== id));
-    router.refresh(); // The reel may no longer leave anything out.
+    void refresh(); // The reel may no longer leave anything out.
     const file = uppy.getFiles().find((known) => known.name === id);
     if (file) uppy.removeFile(file.id);
   }

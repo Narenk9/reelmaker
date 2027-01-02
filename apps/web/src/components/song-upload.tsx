@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { finishSong, startSong } from "@/app/projects/actions";
+import { useRefresh } from "@/components/auto-refresh";
 import { cutsState, type Song, songProblem, songState } from "@/lib/songs";
 
 const MAX_TRIES = 10; // For one step. With growing pauses this is over 3 minutes.
@@ -56,7 +56,7 @@ export function SongUpload({
   projectId: string;
   song: Song | null;
 }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
@@ -72,7 +72,7 @@ export function SongUpload({
     setSending(false);
     setProblem(found);
     if (!found) setReplacing(false);
-    router.refresh();
+    void refresh();
   }
 
   return (
