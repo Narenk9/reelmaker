@@ -12,7 +12,7 @@ import { addFiles, removeFile, sortByTime } from "@/app/projects/actions";
 import { useRefresh } from "@/components/auto-refresh";
 import { SourceLabel } from "@/components/icon";
 import { MediaGrid } from "@/components/media-grid";
-import { useSteps } from "@/components/steps";
+import { useSteps, useUpload } from "@/components/steps";
 import { useLeaveWarning } from "@/components/use-leave-warning";
 import {
   canRemove,
@@ -112,6 +112,7 @@ export function Uploader({
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [kind, setKind] = useState<Kind>("All");
+  useUpload(busy);
   useLeaveWarning(
     busy ? "Your files are still uploading. Leave anyway?" : null,
   );
@@ -120,7 +121,7 @@ export function Uploader({
   function sort() {
     if (!confirm("Put all files back in the order they were taken?")) return;
     setFailed(false);
-    void save(sortByTime(projectId))
+    void save("sort", sortByTime(projectId))
       .catch(() => false)
       .then((worked) => setFailed(!worked));
   }

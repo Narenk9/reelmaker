@@ -41,10 +41,10 @@ export function useFiles(pictures: Picture[]) {
   );
   const [failed, setFailed] = useState(false);
 
-  function apply(next: Change, request: Promise<boolean>) {
+  function apply(what: string, next: Change, request: Promise<boolean>) {
     setFailed(false);
     // Outside the transition, so that no reel can be asked for until this is saved.
-    const saved = save(request).catch(() => false);
+    const saved = save(what, request).catch(() => false);
     startTransition(async () => {
       change(next);
       if (!(await saved)) setFailed(true);
@@ -52,6 +52,7 @@ export function useFiles(pictures: Picture[]) {
   }
   const toggle = ({ id, leftOut }: Picture) =>
     apply(
+      `leave out ${id}`,
       (all) =>
         all.map((one) => (one.id === id ? { ...one, leftOut: !leftOut } : one)),
       leaveOut(id, !leftOut),
@@ -118,6 +119,7 @@ export function MediaGrid({
     if (!projectId || id === over) return;
     const before = movedBefore(all, shown, id, over);
     apply(
+      `place ${id}`,
       (files) => moveFile(files, id, before),
       placeFile(projectId, id, before),
     );
@@ -239,6 +241,7 @@ export function MediaGrid({
                 part={big.part ?? null}
                 onTrim={(part) =>
                   apply(
+                    `trim ${big.id}`,
                     (files) =>
                       files.map((one) =>
                         one.id === big.id ? { ...one, part } : one,

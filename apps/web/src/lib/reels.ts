@@ -64,6 +64,10 @@ export function fileName(title: string, variant: Variant): string {
   return `${clean} (${variant === "no_audio" ? "no song" : "with song"}).mp4`;
 }
 
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+export const moreFiles = (files: string[]) =>
+  files.length ? [count(files.length, "more file")] : [];
+
 /** What a reel is made from. */
 export type Choices = {
   song: {
@@ -81,20 +85,18 @@ const same = (a: unknown, b: unknown) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**
- * What changed since the last whole reel, in words. `inReel` are the files it shows now, which
+ * What changed since the last whole reel, in words, and the files that came in. `inReel` are the files it shows now, which
  * can differ, because the user may have put in or taken out single shots.
  */
 export function notInReel(
   made: Choices | null,
   now: Choices,
   inReel: Set<string>,
-): { files: string | null; others: string[] } {
-  if (!made) return { files: null, others: [] };
-  const count = (n: number, what: string) =>
-    `${n} ${what}${n === 1 ? "" : "s"}`;
+): { files: string[]; others: string[] } {
+  if (!made) return { files: [], others: [] };
   const before = new Set(made.files);
   const chosen = new Set(now.files);
-  const more = now.files.filter((id) => !before.has(id) && !inReel.has(id));
+  const files = now.files.filter((id) => !before.has(id) && !inReel.has(id));
   const gone = [...inReel].filter((id) => !chosen.has(id)).length;
   const moved = !same(
     made.files.filter((id) => chosen.has(id)),
@@ -114,10 +116,7 @@ export function notInReel(
     others.push("the new part of the song");
   if (now.song && !same(now.song.cuts, made.song?.cuts))
     others.push(now.song.cuts ? "your cuts" : "automatic cuts");
-  return {
-    files: more.length ? count(more.length, "more file") : null,
-    others,
-  };
+  return { files, others };
 }
 
 /** Such as "a, b and c". */

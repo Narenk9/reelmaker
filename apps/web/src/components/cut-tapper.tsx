@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { chooseCuts } from "@/app/projects/actions";
-import { useSteps } from "@/components/steps";
+import { useDraft, useSteps } from "@/components/steps";
 import { CHECK, CUTS } from "@/lib/steps";
 import { useSongLink } from "@/components/use-song-link";
 import { cutsFromTaps, type SongHits } from "@/lib/cuts";
@@ -106,19 +106,22 @@ function CutTapper({
     if (mode === "watching") finish();
   }
 
-  async function save(list: number[], andGoOn: boolean) {
+  /** Returns whether that worked. */
+  async function save(list: number[]): Promise<boolean> {
     setSaving(true);
     setProblem("");
     const answer = await hold(
+      "cuts",
       chooseCuts(projectId, song.key, start, list),
     ).catch(() => "failed" as const);
     setSaving(false);
-    if (answer === "saved") return andGoOn && go(CHECK);
+    if (answer === "saved") return true;
     setProblem(
       answer === "changed"
         ? "The song or its part has changed. Please tap again."
         : "We couldn't save your cuts. Please try again.",
     );
+    return false;
   }
 
   // The space bar taps too. While tapping it does nothing else, even on another button.
@@ -197,18 +200,22 @@ function CutTapper({
     return () => document.removeEventListener("visibilitychange", onHide);
   }, []);
 
+  const made = !active
+    ? []
+    : mode === "done" || mode === "watching"
+      ? cuts
+      : cutsFromTaps(taps, song);
+  const isNew = made.length > 0 && String(made) !== String(song.cuts);
+  useDraft(CUTS, isNew, () => {
+    interrupt();
+    return save(made);
+  });
   // Going to another step keeps the cuts too, also without the button.
   const leave = useRef(() => {});
   useEffect(() => {
     leave.current = () => {
       interrupt();
-      if (!active) return;
-      const made =
-        mode === "done" || mode === "watching"
-          ? cuts
-          : cutsFromTaps(taps, song);
-      if (made.length && String(made) !== String(song.cuts))
-        void save(made, false);
+      if (isNew) void save(made);
     };
   });
   const wasOpen = useRef(isOpen);
@@ -315,7 +322,9 @@ function CutTapper({
           <button
             className="btn-main"
             disabled={saving}
-            onClick={() => save(cuts, true)}
+            onClick={async () => {
+              if (await save(cuts)) go(CHECK);
+            }}
           >
             Use these cuts
           </button>
@@ -347,6 +356,7 @@ export function CutsChoice({
     setOwn(false);
     if (!song.cuts) return;
     const answer = await save(
+      "cuts",
       chooseCuts(projectId, song.key, song.start, null),
     ).catch(() => "failed" as const);
     if (answer === "saved") return;

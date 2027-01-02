@@ -2,7 +2,7 @@
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { chooseSection } from "@/app/projects/actions";
-import { useSteps } from "@/components/steps";
+import { useDraft, useSteps } from "@/components/steps";
 import { SONG } from "@/lib/steps";
 import { useSongLink } from "@/components/use-song-link";
 import { clock, nearest, type SongParts } from "@/lib/songs";
@@ -64,17 +64,31 @@ export function SongPicker({
   const [saved, setSaved] = useState(song.start);
   const isSaved = nearest(starts, saved) === at;
 
-  function keep() {
+  async function keep(): Promise<boolean> {
     setFailed(false);
     setSaved(start);
-    void save(chooseSection(projectId, song.key, start))
-      .catch(() => false)
-      .then((worked) => {
-        if (worked) return;
-        setFailed(true);
-        setSaved(song.start);
-      });
+    const worked = await save(
+      "song",
+      chooseSection(projectId, song.key, start),
+    ).catch(() => false);
+    if (!worked) {
+      setFailed(true);
+      setSaved(song.start);
+    }
+    return worked;
   }
+  /** Asks first if the user would lose the cuts they tapped. */
+  async function keepOrGoBack(): Promise<boolean> {
+    const sure =
+      !hasCuts ||
+      confirm(
+        "Use the new part of the song? This removes the cuts you tapped.",
+      );
+    if (sure) return keep();
+    choose(nearest(starts, saved));
+    return true;
+  }
+  useDraft(SONG, !isSaved, keepOrGoBack);
   // A choice is saved by itself, unless it would delete the cuts the user tapped.
   const keepNow = useRef(keep);
   useEffect(() => {
@@ -95,6 +109,7 @@ export function SongPicker({
     let done = false;
     // The step counts as saving from now on, so that no reel is made with the earlier part.
     void save(
+      "song",
       new Promise<void>((resolve) => {
         finish.current = resolve;
       }),
@@ -103,7 +118,7 @@ export function SongPicker({
     const timer = setTimeout(() => {
       done = true;
       unsaved.current = null;
-      keepNow.current();
+      void keepNow.current();
       finish.current();
     }, 600);
     return () => {
@@ -117,12 +132,7 @@ export function SongPicker({
   const decide = useRef(() => {});
   useEffect(() => {
     decide.current = () => {
-      if (isSaved || !hasCuts) return;
-      const sure = confirm(
-        "Use the new part of the song? This removes the cuts you tapped.",
-      );
-      if (sure) keep();
-      else choose(nearest(starts, saved));
+      if (!isSaved && hasCuts) void keepOrGoBack();
     };
   });
   useEffect(() => {

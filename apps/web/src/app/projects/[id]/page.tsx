@@ -12,7 +12,7 @@ import { Uploader } from "@/components/uploader";
 import type { SongHits } from "@/lib/cuts";
 import { aimAt, fileState, type Picture } from "@/lib/files";
 import { UUID } from "@/lib/projects";
-import { type Choices, leftOut, notInReel } from "@/lib/reels";
+import { type Choices, leftOut, moreFiles, notInReel } from "@/lib/reels";
 import type { ReelHits } from "@/lib/reels";
 import type { Shot } from "@/lib/shots";
 import { clock, type SongParts } from "@/lib/songs";
@@ -140,6 +140,13 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     },
     inReel,
   );
+  // The Check step has its own words for files that were added since.
+  const added = new Set(
+    reelHits?.data
+      ? chosen.filter((one) => one.isNew).map((one) => one.id)
+      : [],
+  );
+  const untold = since.files.filter((id) => !added.has(id));
   const isPreparing = statuses.includes("uploaded");
   const isImporting = project.data.import?.state === "running";
   const notReady = isImporting
@@ -178,7 +185,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
               ? REEL
               : FILES
         }
-        changes={[since.files, ...since.others].filter((one) => one !== null)}
+        changes={[...moreFiles(since.files), ...since.others]}
         notes={[
           pictures.length
             ? `${chosen.length} of ${pictures.length} for the reel`
@@ -248,7 +255,11 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
           hasReel={!!version}
           canEdit={!!reelHits?.data}
           edited={reel?.data?.by === "user"}
-          changes={status === "exporting" ? [] : since.others}
+          changes={
+            status === "exporting"
+              ? []
+              : [...moreFiles(untold), ...since.others]
+          }
         />
         {reel?.data ? (
           <FinishedReel

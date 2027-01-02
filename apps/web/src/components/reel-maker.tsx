@@ -263,7 +263,7 @@ export function FinishedReel({
   /** As in the Check step. */
   changes: string[];
 }) {
-  const { go } = useSteps();
+  const { go, unmade } = useSteps();
   const { version, duration, start, song } = reel;
 
   return (
@@ -271,7 +271,8 @@ export function FinishedReel({
       <Player key={version} version={version} />
       <div className="flex flex-col gap-5">
         <h2>Your reel</h2>
-        {changes.length > 0 && !making && (
+        {/* With changes to single shots, the user is offered to make only those. */}
+        {changes.length > 0 && !making && !unmade && (
           <div className="card flex flex-wrap items-center gap-x-6 gap-y-3">
             <p className="min-w-0 flex-1 basis-64">
               <b>Your reel doesn&apos;t show this yet:</b> {listed(changes)}.

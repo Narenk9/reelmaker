@@ -4,6 +4,8 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { finishSong, startSong } from "@/app/projects/actions";
 import { useRefresh } from "@/components/auto-refresh";
 import { Icon } from "@/components/icon";
+import { useUpload } from "@/components/steps";
+import { useLeaveWarning } from "@/components/use-leave-warning";
 import { type Song, songProblem, songState } from "@/lib/songs";
 
 const MAX_TRIES = 10; // For one step. With growing pauses this is over 3 minutes.
@@ -61,6 +63,10 @@ export function SongUpload({
 }) {
   const refresh = useRefresh();
   const [sending, setSending] = useState(false);
+  useUpload(sending);
+  useLeaveWarning(
+    sending ? "Your song is still uploading. Leave anyway?" : null,
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
   const working = song?.status === "uploaded";

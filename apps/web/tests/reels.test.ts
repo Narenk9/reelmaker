@@ -13,6 +13,7 @@ import {
   isShort,
   leftOut,
   listed,
+  moreFiles,
   notInReel,
   reelProblem,
 } from "../src/lib/reels";
@@ -138,7 +139,7 @@ test("it says which choices aren't in the reel yet", () => {
   const all = new Set(["a", "b", "c"]);
   const since = (now: Partial<Choices>, inReel = all) => {
     const { files, others } = notInReel(made, { ...made, ...now }, inReel);
-    return [files, ...others].filter((one) => one !== null);
+    return [...moreFiles(files), ...others];
   };
   expect(since({})).toEqual([]);
   expect(since({ files: ["b", "a", "c"] })).toEqual(["the new order"]);
@@ -153,7 +154,7 @@ test("it says which choices aren't in the reel yet", () => {
   expect(since({ song: { ...made.song!, cuts: [11] } })).toEqual(["your cuts"]);
   expect(since({ song: { ...made.song!, audio_key: "t" } })).toEqual(["the new song"]); // prettier-ignore
   expect(since({ song: null })).toEqual([]);
-  expect(notInReel(null, made, all)).toEqual({ files: null, others: [] });
+  expect(notInReel(null, made, all)).toEqual({ files: [], others: [] });
 });
 
 test("words are listed as in a sentence", () => {

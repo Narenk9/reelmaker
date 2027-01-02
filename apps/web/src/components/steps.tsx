@@ -15,6 +15,9 @@ import { Icon } from "@/components/icon";
 import { listed } from "@/lib/reels";
 import { CHECK, CUTS, FILES, REEL, STEPS } from "@/lib/steps";
 
+/** Saves a choice now. Returns whether that worked. */
+type Keep = () => Promise<boolean>;
+
 type Shared = {
   step: number;
   go: (step: number) => void;
@@ -25,14 +28,39 @@ type Shared = {
   /** Whether there are changes to shots that aren't in a reel yet. */
   unmade: boolean;
   setUnmade: (unmade: boolean) => void;
-  /** Counts as saving until the promise ends. Every choice goes through this. */
-  save: <T>(work: Promise<T>) => Promise<T>;
+  /**
+   * Counts as saving until the promise ends. Every choice goes through this. `what` names it: a
+   * failure is forgotten only when the same choice is saved later.
+   */
+  save: <T>(what: string, work: Promise<T>) => Promise<T>;
+  /** For useDraft() and useUpload(). Each returns how to take it back. */
+  addDraft: (step: number, keep: Keep) => () => void;
+  addUpload: () => () => void;
 };
 const Steps = createContext<Shared | null>(null);
 export function useSteps(): Shared {
   const shared = useContext(Steps);
   if (!shared) throw new Error("Only inside StepByStep");
   return shared;
+}
+
+/** While `waits` is true, a choice in this step isn't saved yet, and Save calls `keep`. */
+export function useDraft(step: number, waits: boolean, keep: Keep) {
+  const { addDraft } = useSteps();
+  const latest = useRef(keep);
+  useEffect(() => {
+    latest.current = keep;
+  });
+  useEffect(
+    () => (waits ? addDraft(step, () => latest.current()) : undefined),
+    [addDraft, step, waits],
+  );
+}
+
+/** While `busy` is true, the user is told to keep the page open. */
+export function useUpload(busy: boolean) {
+  const { addUpload } = useSteps();
+  useEffect(() => (busy ? addUpload() : undefined), [addUpload, busy]);
 }
 
 /**
@@ -74,25 +102,29 @@ export function StepByStep({
   );
   const [unmade, setUnmade] = useState(false);
   const [saves, setSaves] = useState(0);
-  const [unsaved, setUnsaved] = useState(false);
-  const failed = useRef(false);
+  const [failures, setFailures] = useState<ReadonlySet<string>>(new Set());
+  const failed = useRef<ReadonlySet<string>>(failures);
   const running = useRef(new Set<Promise<unknown>>());
-  const note = useCallback((bad: boolean) => {
-    failed.current = bad;
-    setUnsaved(bad);
+  const note = useCallback((what: string, bad: boolean) => {
+    if (failed.current.has(what) === bad) return;
+    const next = new Set(failed.current);
+    if (bad) next.add(what);
+    else next.delete(what);
+    failed.current = next;
+    setFailures(next);
   }, []);
   const save = useCallback(
-    async <T,>(work: Promise<T>) => {
+    async <T,>(what: string, work: Promise<T>) => {
       setSaves((n) => n + 1);
       running.current.add(work);
       try {
         const answer = await work;
         // Without an answer it was only a pause before the real request.
         if (answer !== undefined)
-          note(!answer || ["changed", "failed"].includes(String(answer)));
+          note(what, !answer || ["changed", "failed"].includes(String(answer)));
         return answer;
       } catch (error) {
-        note(true);
+        note(what, true);
         throw error;
       } finally {
         running.current.delete(work);
@@ -101,20 +133,49 @@ export function StepByStep({
     },
     [note],
   );
+  const [drafts, setDrafts] = useState<ReadonlyMap<number, Keep>>(new Map());
+  const addDraft = useCallback((at: number, keep: Keep) => {
+    setDrafts((all) => new Map(all).set(at, keep));
+    return () =>
+      setDrafts((all) => new Map([...all].filter(([, one]) => one !== keep)));
+  }, []);
+  const [uploads, setUploads] = useState(0);
+  const addUpload = useCallback(() => {
+    setUploads((n) => n + 1);
+    return () => setUploads((n) => n - 1);
+  }, []);
   const [waiting, setWaiting] = useState(false);
+  const shownStep = useRef(step);
+  useEffect(() => {
+    shownStep.current = step;
+  }, [step]);
 
   /** Goes on once everything is stored. After a failure it stays, so that the user sees it. */
   async function saveAndGoOn() {
     setWaiting(true);
+    // The user has seen the earlier failures. Those choices are back to what they were.
+    for (const what of failed.current) note(what, false);
+    const kept = (await drafts.get(step)?.()) ?? true;
     while (running.current.size) await Promise.allSettled([...running.current]);
     setWaiting(false);
-    if (!failed.current) return go(step + 1);
-    // The choice is back to what it was. The next press goes on with that.
-    failed.current = false;
+    // The user may have gone to another step in the meantime.
+    if (kept && !failed.current.size && shownStep.current === step)
+      go(step + 1);
   }
+  const unsaved = failures.size > 0;
   const shared = useMemo(
-    () => ({ step, go, saving: saves > 0, unsaved, save, unmade, setUnmade }),
-    [step, go, saves, unsaved, save, unmade],
+    () => ({
+      step,
+      go,
+      saving: saves > 0,
+      unsaved,
+      save,
+      addDraft,
+      addUpload,
+      unmade,
+      setUnmade,
+    }),
+    [step, go, saves, unsaved, save, addDraft, addUpload, unmade],
   );
 
   // Starts each step at its top, and tells screen readers about it.
@@ -212,13 +273,17 @@ export function StepByStep({
             <p className="md:hidden">{notes[step]}</p>
             {step <= CUTS && (
               <p role="status">
-                {saves > 0
-                  ? "Saving…"
-                  : unsaved
-                    ? "Your last change wasn't saved. Please make it again."
-                    : changes.length
-                      ? `Saved. Not in your reel yet: ${listed(changes)}.`
-                      : "Everything is saved."}
+                {uploads > 0
+                  ? "Uploading. Please keep this page open."
+                  : saves > 0
+                    ? "Saving…"
+                    : unsaved
+                      ? "Your last change wasn't saved. Please make it again."
+                      : drafts.has(step)
+                        ? "Not saved yet."
+                        : changes.length
+                          ? `Saved. Not in your reel yet: ${listed(changes)}.`
+                          : "Everything is saved."}
               </p>
             )}
           </div>
