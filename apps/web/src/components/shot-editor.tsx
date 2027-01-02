@@ -5,7 +5,6 @@ import {
   DndContext,
   type DragEndEvent,
   type Modifier,
-  MouseSensor,
   TouchSensor,
   useSensor,
   useSensors,
@@ -29,6 +28,7 @@ import { Icon } from "@/components/icon";
 import { MediaGrid, picture, useLeaveOut } from "@/components/media-grid";
 import { useSteps } from "@/components/steps";
 import { useLeaveWarning } from "@/components/use-leave-warning";
+import { HOLD_MS, HoldMouseSensor } from "@/lib/hold-mouse-sensor";
 import type { Picture } from "@/lib/files";
 import { reelProblem } from "@/lib/reels";
 import {
@@ -95,12 +95,14 @@ export function ShotEditor({
   const [problem, setProblem] = useState<string | null>(null);
   const [noFit, setNoFit] = useState(false);
   const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(HoldMouseSensor, { activationConstraint: { distance: 8 } }),
     // A finger holds first, because without that it scrolls.
     useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 8 },
+      activationConstraint: { delay: HOLD_MS, tolerance: 8 },
     }),
   );
+  // Letting go of a card that was picked up is no click on it.
+  const pickedUp = useRef(false);
   const [asking, startAsking] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -191,8 +193,8 @@ export function ShotEditor({
       <div>
         <h3 className="text-xl font-bold">Shots in this reel</h3>
         <p className="text-soft">
-          Drag a shot to another place. Click it to change it, or untick it to
-          leave it out.
+          Hold a shot and drag it to another place. Click it to change it, or
+          untick it to leave it out.
         </p>
       </div>
       {notSaved && (
@@ -245,12 +247,24 @@ export function ShotEditor({
         collisionDetection={closestCenter}
         modifiers={[insideGrid]}
         autoScroll={{ threshold: { x: 0, y: 0.2 } }}
-        onDragStart={() => setNoFit(false)}
+        onDragStart={() => {
+          pickedUp.current = true;
+          setNoFit(false);
+        }}
         onDragEnd={drop}
       >
         <SortableContext items={shots} strategy={rectSortingStrategy}>
           <ol
             inert={making}
+            onPointerDownCapture={() => {
+              pickedUp.current = false;
+            }}
+            onClickCapture={(event) => {
+              // A click with the keyboard has no `detail`.
+              if (!pickedUp.current || !event.detail) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
             className={`grid grid-cols-3 gap-1 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-1.5 ${making ? "opacity-50" : ""}`}
           >
             {shots.map((one, n) => {
@@ -366,11 +380,11 @@ function Movable({
       {...listeners}
       style={{
         transform: transform
-          ? `translate(${transform.x}px, ${transform.y}px) scale(${isDragging ? 1.06 : 1})`
+          ? `translate(${transform.x}px, ${transform.y}px) scale(${isDragging ? 1.08 : 1})`
           : undefined,
         transition,
       }}
-      className={`relative aspect-square cursor-grab touch-manipulation overflow-hidden rounded-lg bg-tint select-none [-webkit-touch-callout:none] ${changed ? "ring-3 ring-main" : ""} ${isDragging ? "z-20 cursor-grabbing shadow-2xl" : ""}`}
+      className={`relative aspect-square cursor-grab touch-manipulation overflow-hidden rounded-lg bg-tint select-none [-webkit-touch-callout:none] ${changed ? "ring-3 ring-main" : ""} ${isDragging ? "z-20 cursor-grabbing opacity-90 shadow-2xl" : ""}`}
     >
       {children}
     </li>
