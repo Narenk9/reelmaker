@@ -6,8 +6,8 @@ import { useRefresh } from "@/components/auto-refresh";
 import { refusal } from "@/lib/drive";
 import {
   claims,
+  hasFailed,
   isReady,
-  isVideo,
   millis,
   photosProblem,
   type PickedItem,
@@ -20,6 +20,7 @@ const SCRIPT = "https://accounts.google.com/gsi/client";
 const MAX_FILES = 200;
 const AT_ONCE = 2;
 const MAX_TRIES = 5;
+const MAX_CONVERT_MS = 15 * 60_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type TokenAnswer = { access_token?: string; scope?: string };
@@ -135,23 +136,47 @@ export function GooglePhotos({
   useEffect(() => {
     if (step !== "copy") return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    // Links inside the app don't cause that event, but they end the copying too.
+    const ask = (event: MouseEvent) => {
+      const link = (event.target as Element).closest("a");
+      if (!link || link.target || link.pathname.startsWith("/api/")) return;
+      if (confirm("Your photos are still being copied. Leave anyway?")) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    // A phone whose screen goes off would stop the copying.
+    let lock: Promise<WakeLockSentinel | undefined> | undefined;
+    const keepScreenOn = () => {
+      if (!document.hidden)
+        lock = navigator.wakeLock?.request("screen").catch(() => undefined);
+    };
+    keepScreenOn();
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", ask, true);
+    document.addEventListener("visibilitychange", keepScreenOn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", ask, true);
+      document.removeEventListener("visibilitychange", keepScreenOn);
+      void lock?.then((held) => held?.release());
+    };
   }, [step]);
 
   /** Google's script is loaded only for people who want this. */
   function load() {
-    if (ready || document.querySelector(`script[src="${SCRIPT}"]`)) {
-      setReady("google" in window);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = SCRIPT;
-    script.onload = () => setReady(true);
-    script.onerror = () => {
+    if ("google" in window) return setReady(true);
+    // It may still be loading from an earlier visit to this page.
+    const known = document.querySelector<HTMLScriptElement>(
+      `script[src="${SCRIPT}"]`,
+    );
+    const script = known ?? document.createElement("script");
+    script.addEventListener("load", () => setReady(true));
+    script.addEventListener("error", () => {
       script.remove();
       setProblem("failed");
-    };
+    });
+    if (known) return;
+    script.src = SCRIPT;
     document.head.append(script);
   }
 
@@ -321,26 +346,29 @@ async function copy(
   item: PickedItem,
   key: string,
 ): Promise<string | null> {
-  for (let tries = 1; tries <= MAX_TRIES; tries++) {
-    // Time without a connection doesn't use up tries.
-    while (!navigator.onLine) await sleep(1000);
-    if (isReady(item)) {
-      const response = await fetch("/api/photos/copy", {
-        method: "POST",
-        body: JSON.stringify({ key, token, baseUrl: item.mediaFile.baseUrl }),
-      }).catch(() => null);
-      // 404: an earlier try got through and only its answer was lost, or the user removed it.
-      if (response?.ok || response?.status === 404) return null;
-      const problem = (await response?.json().catch(() => null))?.problem;
-      if (problem === "expired") throw new Problem("expired");
-      if (problem && problem !== "busy")
-        return problem === "too_big" ? "too_big" : "google_refused";
-    }
-    await sleep(5000 * tries);
-    if (isVideo(item) && !isReady(item)) {
-      const now = await list(token, session);
-      item = now.find((other) => other.id === item.id) ?? item;
-    }
+  const giveUpAt = Date.now() + MAX_CONVERT_MS;
+  while (!isReady(item)) {
+    if (hasFailed(item)) return "google_refused";
+    if (Date.now() > giveUpAt) return "converting";
+    await sleep(15_000);
+    const now = await list(token, session);
+    item = now.find((other) => other.id === item.id) ?? item;
   }
-  return "google_refused";
+  for (let tries = 1; ; tries++) {
+    const response = await fetch("/api/photos/copy", {
+      method: "POST",
+      body: JSON.stringify({ key, token, baseUrl: item.mediaFile.baseUrl }),
+    }).catch(() => null);
+    // 404: an earlier try got through and only its answer was lost, or the user removed it.
+    if (response?.ok || response?.status === 404) return null;
+    const problem = (await response?.json().catch(() => null))?.problem;
+    if (problem === "expired") throw new Problem("expired");
+    if (problem === "too_big" || problem === "too_long") return problem;
+    if (problem && problem !== "busy") return "google_refused";
+    // A lost connection or a locked phone is nobody's fault, and doesn't use up a try.
+    if (!navigator.onLine || document.hidden) tries--;
+    while (!navigator.onLine || document.hidden) await sleep(1000);
+    if (tries === MAX_TRIES) return "google_refused";
+    await sleep(5000 * Math.max(tries, 1));
+  }
 }

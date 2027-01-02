@@ -59,20 +59,44 @@ begin
   return results;
 end $$;
 
--- files: [{name, type, ref}], with Google's id as `ref`. Answers as register_media().
+-- files: [{name, type, ref, time}], with Google's id as `ref`. Answers as register_media().
 create function public.add_photos(project uuid, files jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
+declare
+  answers jsonb;
 begin
   if not public.is_project_owner(project) then raise exception 'not_found'; end if;
   if exists (select 1 from jsonb_array_elements(files) f where f ->> 'ref' is null) then
     raise exception 'no_ref';
   end if;
-  return public.register_media(project,
+  answers := public.register_media(project,
     (select jsonb_agg(f - 'bytes') from jsonb_array_elements(files) f), 'photos');
+  -- Kept if the file itself doesn't say when it was taken.
+  update public.media_items m set captured_at = (f ->> 'time')::timestamptz
+    from jsonb_array_elements(files) f
+    where m.project_id = project and m.source = 'photos' and m.status = 'pending'
+      and m.source_ref = f ->> 'ref';
+  return answers;
+end $$;
+
+-- As before, but a file from Google Photos needs its size first, from finish_photo().
+create or replace function public.finish_upload(media uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  project uuid;
+begin
+  update public.media_items m set status = 'uploaded'
+    where m.id = media and m.status = 'pending' and m.bytes is not null
+      and public.is_project_owner(m.project_id)
+    returning m.project_id into project;
+  if project is null then raise exception 'not_found'; end if;
+  perform public.enqueue(project, 'ingest', media::text);
+  update public.projects set last_activity_at = now() where id = project;
 end $$;
 
 -- The web app calls this once it has stored the whole file, with its size. Returns false, and takes
--- the file off the list, if it doesn't fit. Ingest measures the file again.
+-- the file off the list, if it doesn't fit. Ingest measures the file
+-- again and checks the total, so calling this directly with another size gains nothing.
 create function public.finish_photo(media uuid, size bigint) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare

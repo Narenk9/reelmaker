@@ -40,6 +40,9 @@ export const driveProblem = (code: string | undefined) =>
 /** Why one file of the folder isn't in the project. */
 export const refusal = (code: string) => REFUSALS[code] ?? uploadProblem(code);
 const REFUSALS: Record<string, string> = {
+  converting: "Google is still converting this video. Choose it again later.",
+  too_long:
+    "This video is too big to copy from Google Photos. Upload it from your device instead.",
   google_refused: "Google Photos didn't let us copy it.",
   not_downloadable: "Google Drive didn't let us copy it.",
   closed: "This folder isn't shared, so its files are missing.",

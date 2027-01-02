@@ -2,6 +2,8 @@
 export type PickedItem = {
   id: string;
   type: string;
+  /** When it was taken. */
+  createTime?: string;
   mediaFile: {
     baseUrl: string;
     mimeType: string;
@@ -14,22 +16,25 @@ export const isVideo = (item: PickedItem) => item.type === "VIDEO";
 
 /** Google converts new videos first, and gives them out only after that. */
 export const isReady = (item: PickedItem) =>
-  !isVideo(item) ||
-  item.mediaFile.mediaFileMetadata?.videoMetadata?.processingStatus === "READY";
+  !isVideo(item) || status(item) === "READY";
+export const hasFailed = (item: PickedItem) => status(item) === "FAILED";
+const status = (item: PickedItem) =>
+  item.mediaFile.mediaFileMetadata?.videoMetadata?.processingStatus;
 
 /** The name and type of the copy. Videos arrive converted, as MP4. */
 export const claims = (item: PickedItem) => ({
   name: item.mediaFile.filename || (isVideo(item) ? "video.mp4" : "photo.jpg"),
   type: isVideo(item) ? "video/mp4" : item.mediaFile.mimeType,
   ref: item.id,
+  time: item.createTime ?? null, // The converted copy of a video may have lost it.
 });
 
 const MAX_REDIRECTS = 3;
 
+// Not every name under googleusercontent.com: customers of Google Cloud have some too.
+const HOSTS = /^(lh\d+|video-downloads)\.googleusercontent\.com$/;
 const isGooglesFile = (url: URL) =>
-  url.protocol === "https:" &&
-  url.hostname.endsWith(".googleusercontent.com") &&
-  !url.port;
+  url.protocol === "https:" && HOSTS.test(url.hostname) && !url.port;
 
 export type CopyProblem = "bad_address" | "expired" | "refused" | "busy";
 
@@ -46,7 +51,10 @@ export async function openPicked(
 ): Promise<{ body: ReadableStream<Uint8Array> } | { problem: CopyProblem }> {
   let url = URL.parse(`${baseUrl}=${video ? "dv" : "d"}`);
   for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
-    if (!url || !isGooglesFile(url)) return { problem: "bad_address" };
+    if (!url || !isGooglesFile(url)) {
+      console.warn("Not a file server of Google Photos:", url?.hostname);
+      return { problem: "bad_address" };
+    }
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
       redirect: "manual",

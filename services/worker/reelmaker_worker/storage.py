@@ -1,4 +1,4 @@
-"""Private file storage. Workers are the only code that reads or writes whole files."""
+"""Private file storage. Only workers open the files."""
 
 from pathlib import Path
 from typing import Any, Protocol

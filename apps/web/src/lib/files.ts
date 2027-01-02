@@ -9,6 +9,7 @@ const PROBLEMS: Record<string, string> = {
   not_media: "Can't be used. It isn't a photo or video.",
   unsupported: "Can't be used. This kind of video isn't supported.",
   broken: "Can't be used. The file is damaged.",
+  too_big: "Left out. A reel can have up to 4 GB of files.",
   too_slow: "Can't be used. It took too long to prepare.",
 };
 const PREPARING = "Preparing…";

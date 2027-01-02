@@ -118,7 +118,10 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [ ] Try it with a real shared folder
 
 ### 9c. Choose from Google Photos
-- [ ] Plan it: the Photos Picker, its sign-in, and how the token stays out of storage
+**Files:** `supabase/migrations/20270102200000_google_photos.sql`, `apps/web/src/lib/photos.ts`, `app/api/photos/copy/`, `components/google-photos.tsx`
+- [x] Tests: another user can't add or finish a photo; only Google's own servers are asked; a file that doesn't fit is refused; choosing again continues
+- [x] Implement as in [ADR-0034](../adr/0034-google-photos-page-open.md)
+- [ ] Try it with a real Google account
 
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`

@@ -12,6 +12,8 @@ from reelmaker_worker.media.prepare import prepare
 from reelmaker_worker.media.tools import BadFile
 from reelmaker_worker.storage import Storage
 
+MAX_BYTES = 4 * 1024**3  # For a whole project, as in register_media().
+
 
 def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
     item = conn.execute(
@@ -36,6 +38,11 @@ def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
                 "update media_items set sha256 = %s, bytes = %s where id = %s",
                 (sha256, original.stat().st_size, media_id),
             )
+            used = conn.execute(
+                "select sum(bytes) from media_items where project_id = %s", (project_id,)
+            ).fetchone()
+            if used and used[0] > MAX_BYTES:
+                return _skip(conn, media_id, "too_big")
             made = prepare(original, folder)
         except UniqueViolation:
             return _skip(conn, media_id, "duplicate")
@@ -50,7 +57,8 @@ def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
     conn.execute(
         """
         update media_items set status = 'ingested', error = null, kind = %s, width = %s,
-          height = %s, duration_s = %s, fps = %s, hdr = %s, captured_at = %s, proxy_key = %s,
+          height = %s, duration_s = %s, fps = %s, hdr = %s,
+          captured_at = coalesce(%s, captured_at), proxy_key = %s,
           thumb_key = %s
         where id = %s and status in ('uploaded', 'failed')
         """,

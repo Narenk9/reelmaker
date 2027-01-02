@@ -3,6 +3,7 @@ import { canRemove, fileState } from "../src/lib/files";
 import {
   claims,
   counted,
+  hasFailed,
   isReady,
   millis,
   openPicked,
@@ -37,6 +38,7 @@ test.each([
   "http://lh3.googleusercontent.com/a",
   "https://googleusercontent.com.evil.test/a",
   "https://evilgoogleusercontent.com/a",
+  "https://4.3.2.1.bc.googleusercontent.com/a",
   "https://lh3.googleusercontent.com:8443/a",
   "https://lh3.googleusercontent.com@evil.test/a",
   "http://169.254.169.254/latest",
@@ -100,6 +102,7 @@ test("videos are converted to MP4, and have to be ready", () => {
   expect(isReady(item("VIDEO", "PROCESSING"))).toBe(false);
   expect(isReady(item("VIDEO", "READY"))).toBe(true);
   expect(isReady(item("PHOTO"))).toBe(true);
+  expect(hasFailed(item("VIDEO", "FAILED"))).toBe(true);
 });
 
 test("a photo that isn't copied yet can be removed", () => {

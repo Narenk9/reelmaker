@@ -2,6 +2,7 @@ import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListPartsCommand,
@@ -157,4 +158,10 @@ export async function storeStream(
   } finally {
     signal.removeEventListener("abort", stop);
   }
+}
+
+/** Deletes a stored file that no longer belongs to anything. */
+export async function remove(Key: string) {
+  const { client, Bucket } = storage();
+  await client.send(new DeleteObjectCommand({ Bucket, Key }));
 }

@@ -180,7 +180,7 @@ export type PhotoAnswer = FileAnswer | { id: string; done: true };
 /** Registers files chosen in Google Photos. The answers come back in the same order. */
 export async function addPhotos(
   project: string,
-  files: { name: string; type: string; ref: string }[],
+  files: { name: string; type: string; ref: string; time: string | null }[],
 ): Promise<PhotoAnswer[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("add_photos", { project, files });
