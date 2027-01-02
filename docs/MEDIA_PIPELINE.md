@@ -4,7 +4,8 @@
 | Source | Flow | Notes |
 |---|---|---|
 | **Device** (M1) | Uppy + S3 multipart presigned URLs (R2 is S3-compatible) → `media_items` on completion | Resumable, retries per part, parallel parts. Browser makes thumbnails for instant UI. HEIC is converted server-side. Never transcode video in the browser |
-| **Google Drive** (M5) | Google Identity Services token client (scope **`drive.file`**) → **Google Picker** (files or a folder) → file IDs + short-lived access token sent to the API → worker downloads → R2 | `drive.file` gives access only to what the user picks. It is non-restricted, so no security assessment is needed *(verify)*. The token is used once and never stored |
+| **Google Drive link** (M1) | The user pastes a link to a folder shared with "Anyone with the link" → worker lists it and the folders inside (up to 1,000 files and 50 folders) with an API key → R2 | [ADR-0033](adr/0033-drive-link-first.md). Nobody signs in. The link is dropped when the import ends |
+| **Google Drive chooser** (M5) | Google Identity Services token client (scope **`drive.file`**) → **Google Picker** (files or a folder) → file IDs + short-lived access token sent to the API → worker downloads → R2 | `drive.file` gives access only to what the user picks. It is non-restricted, so no security assessment is needed *(verify)*. The token is used once and never stored |
 | **Google Photos** (M5) | **Photos Picker API**: create a session → user picks in Google Photos → poll the session → download picked items (base URLs are short-lived) → R2 | The old Library API can no longer read user libraries (2025 change) *(verify current docs)* |
 
 The OAuth app stays in **testing mode with ≤ 100 test users** (invited friends), so no verification is needed. Users see an "unverified app" notice. Verification is only needed before going public.

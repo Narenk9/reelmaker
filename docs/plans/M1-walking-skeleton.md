@@ -110,6 +110,16 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Owner decides on [ADR-0032](../adr/0032-progress-by-asking.md): progress by asking every 3 seconds, instead of Realtime events
 - [x] Implement progress, the player, "Save video" for both exports, and the card with the song title and start time
 
+### 9b. Import from a Google Drive link
+**Files:** `supabase/migrations/20270102100000_drive_import.sql`, `reelmaker_worker/sources/drive.py`, `jobs/handlers/drive.py`, `apps/web/src/components/drive-import.tsx`
+**Produces:** `import_drive(project, folder, resource_key)`, `projects.import`, and `media_items` with `source = 'drive'`
+- [x] Tests: another user can't import or see it; folders inside and long listings are read; a second try goes on where the first stopped; every file left out is named; the link isn't kept; no reel is made while files are still coming
+- [x] Implement with an API key, in the worker only
+- [ ] Try it with a real shared folder
+
+### 9c. Choose from Google Photos
+- [ ] Plan it: the Photos Picker, its sign-in, and how the token stays out of storage
+
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`
