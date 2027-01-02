@@ -8,9 +8,10 @@ import Uppy, {
   type UppyFile,
 } from "@uppy/core";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { addFiles, removeFile } from "@/app/projects/actions";
+import { useRefresh } from "@/components/auto-refresh";
+import { canRemove, filesSummary, mergeRows, type Row } from "@/lib/files";
 import { PART_BYTES } from "@/lib/storage/parts";
 import {
   ACCEPT,
@@ -20,8 +21,6 @@ import {
   uploadProblem,
   WAITING,
 } from "@/lib/uploads";
-
-type Row = { id: string; name: string; state: string };
 
 const MAX_TRIES = 5; // For one question to our server.
 // For one file without a new part stored. With growing pauses this is over 3 minutes.
@@ -74,9 +73,14 @@ export function Uploader({
   projectId: string;
   saved: Row[];
 }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const [uppy] = useState(createUppy);
   const [rows, setRows] = useState(saved);
+  const [lastSaved, setLastSaved] = useState(saved);
+  if (saved !== lastSaved) {
+    setLastSaved(saved);
+    setRows(mergeRows(rows, saved));
+  }
   const [refused, setRefused] = useState<{ name: string; problem: string }[]>(
     [],
   );
@@ -154,7 +158,7 @@ export function Uploader({
       if (uppy.getFiles().length > 0) return;
       letScreenSleep();
       setBusy(false);
-      router.refresh(); // Otherwise the Back button shows the list from before.
+      void refresh(); // Otherwise the Back button shows the list from before.
     };
     function retry(id: string) {
       if (uppy.getState().files[id]?.error)
@@ -196,7 +200,7 @@ export function Uploader({
       window.removeEventListener("online", resume);
       window.removeEventListener("beforeunload", warn);
     };
-  }, [uppy, router]);
+  }, [uppy, refresh]);
 
   async function choose(list: FileList) {
     const files = [...list];
@@ -238,10 +242,14 @@ export function Uploader({
       ...all.filter((row) => !ids.has(row.id)),
       ...ready.map(({ id, name, state }) => ({ id, name, state })),
     ]);
+    void refresh(); // The reel would leave these out for now, and the page says so.
     await Promise.all(
       ready.map(async ({ id, key, file }) => {
         // A file chosen again may have arrived just before the page was closed.
-        if (known.has(id) && (await finished(key))) return show(id, UPLOADED);
+        if (known.has(id) && (await finished(key))) {
+          show(id, UPLOADED);
+          return refresh();
+        }
         // Meanwhile the screen may have closed, or the same file may have been chosen again.
         if (!open.current || uppy.getFiles().some((other) => other.name === id))
           return;
@@ -261,11 +269,11 @@ export function Uploader({
   async function remove(id: string) {
     if (!(await removeFile(id).catch(() => false))) return setFailed(true);
     setRows((all) => all.filter((row) => row.id !== id));
+    void refresh(); // The reel may no longer leave anything out.
     const file = uppy.getFiles().find((known) => known.name === id);
     if (file) uppy.removeFile(file.id);
   }
 
-  const uploaded = rows.filter((row) => row.state === UPLOADED).length;
   return (
     <section className="flex flex-col gap-4">
       <Link
@@ -312,30 +320,45 @@ export function Uploader({
           ))}
         </ul>
       )}
-      {rows.length > 0 && (
-        <p role="status">
-          {uploaded} of {rows.length} files uploaded
-        </p>
+      {rows.length > 0 && <p role="status">{filesSummary(rows)}</p>}
+      <FileList rows={rows.filter(canRemove)} onRemove={remove} />
+      {rows.some((row) => !canRemove(row)) && (
+        <details>
+          <summary className="cursor-pointer underline">Show files</summary>
+          <FileList rows={rows.filter((row) => !canRemove(row))} />
+        </details>
       )}
-      <ul className="flex flex-col gap-2">
-        {rows.map(({ id, name, state }) => (
-          <li key={id} className="flex justify-between gap-3 border-b py-2">
-            <span className="min-w-0 break-words">{name}</span>
-            <span className="flex max-w-[50%] shrink-0 flex-col items-end text-right tabular-nums">
-              {state}
-              {state !== UPLOADED && (
-                <button
-                  className="underline"
-                  aria-label={`Remove ${name}`}
-                  onClick={() => void remove(id)}
-                >
-                  Remove
-                </button>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
     </section>
+  );
+}
+
+function FileList({
+  rows,
+  onRemove,
+}: {
+  rows: Row[];
+  onRemove?: (id: string) => Promise<void>;
+}) {
+  if (!rows.length) return null;
+  return (
+    <ul className="flex flex-col gap-2">
+      {rows.map(({ id, name, state }) => (
+        <li key={id} className="flex justify-between gap-3 border-b py-2">
+          <span className="min-w-0 break-words">{name}</span>
+          <span className="flex max-w-[50%] shrink-0 flex-col items-end text-right tabular-nums">
+            {state}
+            {onRemove && (
+              <button
+                className="underline"
+                aria-label={`Remove ${name}`}
+                onClick={() => void onRemove(id)}
+              >
+                Remove
+              </button>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

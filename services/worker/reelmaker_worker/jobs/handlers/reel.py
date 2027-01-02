@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 from collections import defaultdict
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -41,7 +42,7 @@ def make_reel(payload: dict[str, Any], conn: Connection[Any], storage: Storage) 
             (version,),
         ).fetchone()
         if ready != (2,):
-            _render(project_id, version, edl, conn, storage)
+            _render(project_id, reel, version, edl, conn, storage)
     except (TooLittleMedia, BadFile) as error:  # Trying again won't help.
         log.warning("reel for project %s can't be made: %r", project_id, error)
         reason = "too_little_media" if isinstance(error, TooLittleMedia) else str(error)
@@ -109,8 +110,20 @@ def _save(project_id: str, edl: EDL, conn: Connection[Any]) -> UUID:
 
 
 def _render(
-    project_id: str, version: UUID, edl: EDL, conn: Connection[Any], storage: Storage
+    project_id: str, reel: str, version: UUID, edl: EDL, conn: Connection[Any], storage: Storage
 ) -> None:
+    made = 0
+
+    def one_more() -> None:
+        nonlocal made
+        made += 1
+        # The last tenth is for joining and storing. Threads may report out of order.
+        conn.execute(
+            "update projects set progress = greatest(progress, %s)"
+            " where id = %s and wanted_reel = %s",
+            (90 * made // len(edl.slots), project_id, reel),
+        )
+
     with TemporaryDirectory() as name:
         folder = Path(name)
         slots: dict[str, list[Slot]] = defaultdict(list)
@@ -118,7 +131,7 @@ def _render(
             slots[slot.media_id].append(slot)
         with ThreadPoolExecutor(AT_ONCE) as pool:
             tasks = [
-                pool.submit(_segments, project_id, media_id, shots, folder, conn, storage)
+                pool.submit(_segments, project_id, media_id, shots, folder, conn, storage, one_more)
                 for media_id, shots in slots.items()
             ]
         for task in tasks:
@@ -148,6 +161,7 @@ def _segments(
     folder: Path,
     conn: Connection[Any],
     storage: Storage,
+    one_more: Callable[[], None],
 ) -> None:
     """Puts the segments that use one file into `folder`, from the cache where possible."""
     found = conn.execute(
@@ -171,6 +185,7 @@ def _segments(
         ).fetchone()
         if cached:
             storage.download(cached[0], out)
+            one_more()
             continue
         if not proxy.exists():
             storage.download(proxy_key, proxy)
@@ -182,4 +197,5 @@ def _segments(
             " values (%s, %s, %s, 'final') on conflict do nothing",
             (project_id, name, key),
         )
+        one_more()
     proxy.unlink(missing_ok=True)

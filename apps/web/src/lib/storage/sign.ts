@@ -113,9 +113,24 @@ export async function signWhole({ key: Key, bytes }: PendingFile) {
   return getSignedUrl(client, command, { expiresIn: LINK_SECONDS });
 }
 
-/** A short-lived link to read one file, which the caller may already see. */
-export async function signRead(Key: string) {
+/**
+ * A short-lived link to read one file, which the caller may already see. With a name, the
+ * browser saves it as a file.
+ */
+export async function signRead(Key: string, saveAs?: string) {
   const { client, Bucket } = storage();
-  const command = new GetObjectCommand({ Bucket, Key });
+  const command = new GetObjectCommand({
+    Bucket,
+    Key,
+    ResponseContentDisposition:
+      saveAs && `attachment; filename*=UTF-8''${encodeRfc5987(saveAs)}`,
+  });
   return getSignedUrl(client, command, { expiresIn: LINK_SECONDS });
 }
+
+// encodeURIComponent leaves these, but a header must not have them.
+const encodeRfc5987 = (text: string) =>
+  encodeURIComponent(text).replace(
+    /['()*]/g,
+    (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
+  );

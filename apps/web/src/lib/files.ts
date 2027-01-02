@@ -1,0 +1,51 @@
+import { NOT_UPLOADED, UPLOADED, WAITING } from "./uploads";
+
+/** A file in the project's list, with its state in words. */
+export type Row = { id: string; name: string; state: string };
+
+// Why the worker could not use a file.
+const PROBLEMS: Record<string, string> = {
+  duplicate: "Left out. It's the same as another file.",
+  not_media: "Can't be used. It isn't a photo or video.",
+  unsupported: "Can't be used. This kind of video isn't supported.",
+  broken: "Can't be used. The file is damaged.",
+  too_slow: "Can't be used. It took too long to prepare.",
+};
+const PREPARING = "Preparing…";
+const READY = "Ready";
+
+/** What to tell the user about a stored file. */
+export function fileState(status: string, error: string | null): string {
+  if (status === "pending") return NOT_UPLOADED;
+  if (status === "uploaded") return PREPARING;
+  if (status === "ingested" || status === "analyzed") return READY;
+  return (
+    PROBLEMS[error ?? ""] ?? "Can't be used. Something went wrong with it."
+  );
+}
+
+export const canRemove = ({ state }: Row) =>
+  ![UPLOADED, PREPARING, READY].includes(state);
+
+const isMoving = (state: string) => state === WAITING || state.endsWith("%");
+
+/** The list from the database, except for the files that this screen is uploading. */
+export function mergeRows(shown: Row[], saved: Row[]): Row[] {
+  const byId = (rows: Row[]) => new Map(rows.map((row) => [row.id, row]));
+  const moving = byId(shown.filter((row) => isMoving(row.state)));
+  const here = byId(
+    shown.filter((row) => isMoving(row.state) || row.state === UPLOADED),
+  );
+  const merged = saved.map((row) => {
+    // A file may have arrived after the database was asked.
+    const mine = row.state === NOT_UPLOADED && here.get(row.id);
+    moving.delete(row.id);
+    return mine || row;
+  });
+  return [...merged, ...moving.values()];
+}
+
+export function filesSummary(rows: Row[]): string {
+  const ready = rows.filter((row) => row.state === READY).length;
+  return `${ready} of ${rows.length} files ready`;
+}
