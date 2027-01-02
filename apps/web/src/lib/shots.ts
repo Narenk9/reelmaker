@@ -294,9 +294,13 @@ export function insertAt(
   position: number,
   out?: string,
 ): EditOp {
-  const place = shots[Math.min(position, shots.length - 1)]!;
-  const { src_in } = swap(shots, { ...place, id }, file);
   const before = shots[position]?.id ?? null;
+  const others = shots.filter((shot) => shot.id !== out);
+  // Without the one that goes, it may land one place earlier.
+  const gone = shots.findIndex((shot) => shot.id === out);
+  const to = gone >= 0 && gone < position ? position - 1 : position;
+  const place = shots[Math.min(to, shots.length - 1)]!;
+  const { src_in } = swap(others, { ...place, id }, file);
   const op = { op: "insert_slot", slot: id, media_id: file.id } as const;
   return { ...op, src_in, before, ...(out && { out }) };
 }
@@ -421,11 +425,13 @@ export function stretch(
 
 /**
  * For each shot of a file that is left out: the unused file taken closest to it. `missing`
- * counts the shots for which there is none.
+ * counts the shots for which there is none. A trimmed video that is too short comes last, and
+ * files that the user `took` out of the reel aren't used.
  */
 export function fillGaps(
   shots: Shot[],
   pictures: Picture[],
+  took: ReadonlySet<string> = new Set(),
 ): { ops: EditOp[]; missing: number } {
   const used = new Set(shots.map((shot) => shot.media_id));
   const ops: EditOp[] = [];
@@ -435,10 +441,16 @@ export function fillGaps(
   for (const shot of gaps) {
     const at = pictures.findIndex(({ id }) => id === shot.media_id);
     if (!pictures[at]?.leftOut) continue;
+    const far = (n: number) => {
+      const { part } = pictures[n]!;
+      const tooShort = part && !fits(shot, part.to - part.from);
+      return Math.abs(n - at) + (tooShort ? pictures.length : 0);
+    };
     let best: number | null = null;
     pictures.forEach((one, n) => {
-      if (one.leftOut || used.has(one.id) || !fits(shot, one.seconds)) return;
-      if (best === null || Math.abs(n - at) < Math.abs(best - at)) best = n;
+      if (one.leftOut || used.has(one.id) || took.has(one.id)) return;
+      if (!fits(shot, one.seconds)) return;
+      if (best === null || far(n) < far(best)) best = n;
     });
     if (best === null) missing++;
     else {

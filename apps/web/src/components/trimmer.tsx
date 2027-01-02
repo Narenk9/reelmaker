@@ -35,8 +35,12 @@ export function Trimmer({
   const video = useRef<HTMLVideoElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
-  // What is held, and how far from its start.
-  const held = useRef<{ edge: Edge; by: number; moved: boolean }>(null);
+  // What is held, where that began, and how far from the edge.
+  const held = useRef<{ edge: Edge; x: number; by: number; moved: boolean }>(
+    null,
+  );
+  // The screen may still show an earlier one when the user lets go.
+  const latest = useRef(now);
   const canTrim = seconds > MIN_PART;
 
   useEffect(() => {
@@ -60,13 +64,13 @@ export function Trimmer({
   };
 
   function change(edge: Edge, time: number) {
-    const next = movePart(now, edge, time, seconds);
+    const next = movePart(latest.current, edge, time, seconds);
+    latest.current = next;
     setNow(next);
     // The picture at the end that moves. The last one is just before the end.
     video.current!.currentTime = edge === "to" ? next.to - 0.05 : next.from;
-    return next;
   }
-  const keep = (next: Part) => onTrim(partOrAll(next, seconds));
+  const keep = () => onTrim(partOrAll(latest.current, seconds));
 
   const hold = (edge: Edge) => ({
     onPointerDown: (event: PointerEvent) => {
@@ -74,12 +78,13 @@ export function Trimmer({
       event.currentTarget.setPointerCapture(event.pointerId);
       const start = edge === "to" ? now.to : now.from;
       const by = timeAt(event.clientX) - start;
-      held.current = { edge, by, moved: false };
+      held.current = { edge, x: event.clientX, by, moved: false };
     },
     onPointerMove: (event: PointerEvent) => {
       const grip = held.current;
-      if (!grip || Math.abs(event.movementX) < 0.01) return;
+      if (!grip) return;
       if (!grip.moved) {
+        if (Math.abs(event.clientX - grip.x) < 3) return; // Still a tap.
         grip.moved = true;
         setDragged(true);
         video.current!.pause();
@@ -95,12 +100,12 @@ export function Trimmer({
         if (edge === "both") video.current!.currentTime = timeAt(event.clientX);
         return;
       }
-      keep(now);
-      video.current!.currentTime = now.from;
+      keep();
+      video.current!.currentTime = latest.current.from;
       video.current!.play().catch(() => {});
     },
     onPointerCancel: () => {
-      if (held.current?.moved) keep(now);
+      if (held.current?.moved) keep();
       held.current = null;
       setDragged(false);
     },
@@ -121,10 +126,10 @@ export function Trimmer({
         if (!by) return;
         event.preventDefault();
         event.stopPropagation(); // The arrows also go to the next file.
-        change(edge, now[edge] + by);
+        change(edge, latest.current[edge] + by);
       }}
       onKeyUp={({ key }) => {
-        if (KEYS[key]) keep(now);
+        if (KEYS[key]) keep();
       }}
       className={`absolute inset-y-0 z-10 grid w-6 cursor-ew-resize touch-none place-items-center bg-main before:absolute before:inset-y-0 before:w-10 ${edge === "from" ? "right-full rounded-l-xl before:right-0" : "left-full rounded-r-xl before:left-0"}`}
     >
@@ -199,6 +204,7 @@ export function Trimmer({
           <button
             className="link"
             onClick={() => {
+              latest.current = all;
               setNow(all);
               onTrim(null);
             }}

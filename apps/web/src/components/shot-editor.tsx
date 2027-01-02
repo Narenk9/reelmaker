@@ -84,6 +84,9 @@ const animateLayoutChanges: AnimateLayoutChanges = (args) =>
   (!!args.active && !!fileOf(args.active.id)) ||
   defaultAnimateLayoutChanges(args);
 
+/** `took` is the file of a shot that made room for another one. */
+type Edit = { about: string; ops: EditOp[]; took?: string };
+
 /** The shots of a reel. Changes are shown at once, and made together when the user asks. */
 export function ShotEditor({
   projectId,
@@ -106,7 +109,7 @@ export function ShotEditor({
   const { go, saving, setUnmade } = useSteps();
   const { shown: files, toggle, failed: notSaved } = useFiles(pictures);
   // Each is one change for the user, `about` one shot.
-  const [edits, setEdits] = useState<{ about: string; ops: EditOp[] }[]>([]);
+  const [edits, setEdits] = useState<Edit[]>([]);
   // Left out here, and maybe never in the stored reel.
   const [tookOut, setTookOut] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -132,7 +135,11 @@ export function ShotEditor({
     changes.reduce((now, op) => applyOp(now, op, lengths, frames) ?? now, from);
   const ops = edits.flatMap((edit) => edit.ops);
   const mine = apply(slots, ops);
-  const { ops: fills, missing } = fillGaps(mine, files);
+  const { ops: fills, missing } = fillGaps(
+    mine,
+    files,
+    new Set(edits.flatMap(({ took }) => took ?? [])),
+  );
   const shots = apply(mine, fills);
 
   const byId = new Map(files.map((file) => [file.id, file]));
@@ -184,7 +191,8 @@ export function ShotEditor({
       return;
     }
     const op = insertAt(shots, newId(), file, position, out);
-    if (applyOp(shots, op, lengths, frames)) change(op, op.slot);
+    const took = shots.find(({ id }) => id === out)?.media_id;
+    if (applyOp(shots, op, lengths, frames)) change(op, op.slot, took);
     else setNoFit(true);
   }
 
@@ -218,7 +226,7 @@ export function ShotEditor({
     else setNoFit(true);
   }
 
-  function change(op: EditOp, about: string) {
+  function change(op: EditOp, about: string, took?: string) {
     setProblem(null);
     setNoFit(false);
     const last = edits.at(-1)?.ops.at(-1);
@@ -238,7 +246,7 @@ export function ShotEditor({
           !!applyOp(base, op, lengths, frames));
     setEdits([
       ...(again ? earlier : edits),
-      { about, ops: withFills(shots, mine, op, fills, lengths, frames) },
+      { about, ops: withFills(shots, mine, op, fills, lengths, frames), took },
     ]);
   }
 

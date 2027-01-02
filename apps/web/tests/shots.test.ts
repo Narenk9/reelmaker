@@ -216,3 +216,29 @@ test("a trimmed video is shown from its part", () => {
   const end = { ...clip, part: { from: 9, to: 10 } };
   expect(swap([shot], { ...shot, end: 2 }, end).src_in).toBe(8);
 });
+
+test("a gap isn't filled with what a trim leaves out, nor with what was taken out", () => {
+  const trimmed = { ...picture("near", 8), part: { from: 4, to: 4.5 } };
+  const files = [
+    picture("v1", 8, true),
+    trimmed,
+    picture("far", 8),
+    picture("farther", 8),
+  ];
+  const filled = (took?: Set<string>, all = files) =>
+    fillGaps(reel, all, took).ops.map((op) => "media_id" in op && op.media_id);
+  expect(new Set(filled())).toEqual(
+    new Set(["far", "farther"].slice(0, filled().length)),
+  );
+  expect(filled(new Set(["far"]))[0]).toBe("farther");
+  expect(filled(undefined, files.slice(0, 2))[0]).toBe("near");
+});
+
+test("a file put in after the one that goes starts where it really lands", () => {
+  const file = { ...picture("late", 10), part: { from: 4, to: 6 } };
+  const [first, second, third] = reel as [Shot, Shot, Shot];
+  const op = insertAt(reel, "n1", file, 2, first.id);
+  const length = second.end - second.start;
+  expect(op).toMatchObject({ before: third.id, out: first.id });
+  expect("src_in" in op && op.src_in).toBeCloseTo(5 - length / 2);
+});

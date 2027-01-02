@@ -28,8 +28,7 @@ revoke execute on function public.trim_video(uuid, double precision, double prec
 grant execute on function public.trim_video(uuid, double precision, double precision)
   to authenticated;
 
--- As before, but with the parts that the user chose. Those videos are in the reel for certain,
--- unless there are more of them than places.
+-- As before, but with the parts that the user chose. The reel prefers those videos.
 create or replace function public.make_reel(project uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
