@@ -151,7 +151,7 @@ export function Trimmer({
         onLoadedMetadata={(event) => {
           event.currentTarget.currentTime = now.from;
         }}
-        className="h-[44dvh] w-full rounded-xl bg-deep object-contain"
+        className="h-[34dvh] w-full sm:h-[44dvh] rounded-xl bg-deep object-contain"
       />
       <div className="rounded-xl bg-tint px-6">
         <div ref={strip} className="relative h-12 select-none">
@@ -187,7 +187,7 @@ export function Trimmer({
         >
           {playing ? "Pause" : "Play"}
         </button>
-        <p className="min-w-0 flex-1 text-sm text-soft">
+        <p className="order-last basis-full text-sm text-soft sm:order-none sm:flex-1 sm:basis-0">
           {!canTrim ? (
             "This video is too short to trim."
           ) : (
