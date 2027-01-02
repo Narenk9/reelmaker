@@ -14,9 +14,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { leaveOut, placeFile } from "@/app/projects/actions";
+import { leaveOut, placeFile, trimVideo } from "@/app/projects/actions";
 import { insideGrid, useHold } from "@/components/dragging";
 import { Icon } from "@/components/icon";
+import { Trimmer } from "@/components/trimmer";
 import { useSteps } from "@/components/steps";
 import {
   type Kind,
@@ -89,7 +90,7 @@ function Card({
 
 /**
  * Photos and videos as square pictures. Each can be looked at, and left out of the reel. In
- * `projectId`, if given, they can also be moved.
+ * `projectId`, if given, they can also be moved, and videos trimmed.
  */
 export function MediaGrid({
   pictures,
@@ -169,7 +170,15 @@ export function MediaGrid({
                 </button>
                 {one.seconds !== null && !one.leftOut && (
                   <span className="pointer-events-none absolute right-1.5 bottom-1 rounded bg-black/60 px-1 text-xs font-bold text-white">
-                    {clock(one.seconds)}
+                    {one.part && (
+                      <Icon
+                        name="cut"
+                        className="mr-1 inline size-3 align-[-1px]"
+                      />
+                    )}
+                    {clock(
+                      one.part ? one.part.to - one.part.from : one.seconds,
+                    )}
                   </span>
                 )}
                 {one.leftOut && (
@@ -218,7 +227,27 @@ export function MediaGrid({
                 <Icon name="close" />
               </button>
             </div>
-            {big.seconds !== null ? (
+            {failed && (
+              <p role="alert">We couldn&apos;t save that. Please try again.</p>
+            )}
+            {projectId && big.seconds !== null ? (
+              <Trimmer
+                key={big.id}
+                id={big.id}
+                name={big.name}
+                seconds={big.seconds}
+                part={big.part ?? null}
+                onTrim={(part) =>
+                  apply(
+                    (files) =>
+                      files.map((one) =>
+                        one.id === big.id ? { ...one, part } : one,
+                      ),
+                    trimVideo(projectId, big.id, part),
+                  )
+                }
+              />
+            ) : big.seconds !== null ? (
               <video
                 key={big.id}
                 src={picture(big.id, "large")}
@@ -235,7 +264,7 @@ export function MediaGrid({
                 key={big.id}
                 src={picture(big.id, "large")}
                 alt={big.name}
-                className="h-[60dvh] w-full rounded-xl bg-deep object-contain"
+                className="h-[50dvh] w-full rounded-xl bg-deep object-contain"
               />
             )}
             {projectId && shown.length > 1 && (

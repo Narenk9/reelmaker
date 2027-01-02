@@ -193,3 +193,26 @@ test("a reel is full when it can't end on a later downbeat", () => {
   expect(isFull(reel, hitFrames([17.5], 10, [17.5]))).toBe(false);
   expect(isFull(reel, hitFrames([14, 17.5], 10, [14]))).toBe(true);
 });
+
+test("a trimmed video is shown from its part", () => {
+  const shot = { ...reel[0]!, start: 0, end: 1 };
+  const clip = {
+    id: "trimmed",
+    name: "",
+    seconds: 10,
+    leftOut: false,
+    part: { from: 6, to: 9 },
+  };
+  expect(swap([shot], shot, clip).src_in).toBe(7);
+  const shown = {
+    ...shot,
+    id: "x",
+    media_id: "trimmed",
+    src_in: 6,
+    src_out: 7,
+  };
+  expect(swap([shot, shown], shot, clip).src_in).toBe(7.5);
+  // A part shorter than the shot: around its middle, but never past the end.
+  const end = { ...clip, part: { from: 9, to: 10 } };
+  expect(swap([shot], { ...shot, end: 2 }, end).src_in).toBe(8);
+});

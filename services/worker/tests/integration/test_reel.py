@@ -327,3 +327,17 @@ def test_the_reel_follows_the_order_of_the_files(db: Db, storage: MemoryStorage)
     order = [ids[-1], *ids[:-1]]
     assert shown == [id for id in order if id in shown]
     assert shown[0] == ids[-1]
+
+
+def test_a_trimmed_video_shows_only_that_part(db: Db, storage: MemoryStorage) -> None:
+    (video,) = one(db, "select id from media_items where kind = 'video' order by id limit 1")
+    with as_user(db, OWNER):
+        db.execute("select trim_video(%s, 2.5, 4)", (video,))
+    ask(db)
+    runner.drain(db, storage, "w1")
+    edl = one(db, "select v.edl from projects p join edit_versions v on v.id = current_version_id")[
+        0
+    ]
+    shots = [slot for slot in edl["slots"] if slot["media_id"] == str(video)]
+    assert shots
+    assert all(slot["src_in"] >= 2.5 and slot["src_out"] <= 4 for slot in shots)

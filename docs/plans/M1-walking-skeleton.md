@@ -147,6 +147,12 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Implement as in [ADR-0038](../adr/0038-own-order-of-files.md)
 - [ ] The owner tries it on the real trip
 
+### Slice 9h: Trim videos in step 1
+**Files:** `supabase/migrations/20270102700000_trim_videos.sql`, `jobs/handlers/reel.py`, `apps/web/src/components/trimmer.tsx`, `lib/files.ts`
+- [x] Tests: another user can't trim; the reel only shows the part; swapping starts from it
+- [x] Implement as in [ADR-0039](../adr/0039-trim-videos-first.md)
+- [ ] The owner tries it on the real trip
+
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`

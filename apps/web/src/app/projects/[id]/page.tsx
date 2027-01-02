@@ -35,7 +35,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
     supabase
       .from("media_items")
       .select(
-        "id, filename, status, error, source, kind, seconds:duration_s, left_out, created_at, place",
+        "id, filename, status, error, source, kind, seconds:duration_s, left_out, created_at, place, trim_from, trim_to",
       )
       .eq("project_id", id),
     supabase.rpc("file_order", { project: id }),
@@ -99,11 +99,15 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   );
   const pictures: Picture[] = files
     .filter((file) => file.status === "ingested")
-    .map(({ id, filename, kind, seconds, left_out, created_at }) => ({
+    .map(({ id, filename, kind, seconds, left_out, created_at, ...file }) => ({
       id,
       name: filename,
       seconds: kind === "video" ? Number(seconds) : null,
       leftOut: left_out,
+      part:
+        file.trim_from === null
+          ? null
+          : { from: file.trim_from, to: file.trim_to! },
       isNew: Date.parse(created_at ?? "") > made && !inReel.has(id),
     }));
   const chosen = pictures.filter((picture) => !picture.leftOut);

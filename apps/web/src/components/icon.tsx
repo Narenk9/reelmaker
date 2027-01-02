@@ -10,6 +10,7 @@ const PATHS = {
   back: "m15 5-7 7 7 7",
   next: "m9 5 7 7-7 7",
   close: "M6 6l12 12M18 6 6 18",
+  cut: "M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm0 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
 } as const;
 
 export function Icon({

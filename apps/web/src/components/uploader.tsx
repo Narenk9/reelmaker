@@ -384,7 +384,8 @@ export function Uploader({
             </div>
             <p className="text-soft">
               Hold a picture and drag it to another place. The reel follows this
-              order. Untick anything you don&apos;t want in it.
+              order. Click a video to trim it. Untick anything you don&apos;t
+              want in it.
               {hasReel &&
                 " This changes the next reel you make. To move shots in the reel you have, go to Your reel."}
             </p>

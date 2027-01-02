@@ -337,25 +337,32 @@ export const fits = (shot: Shot, length: number | null) =>
 
 /**
  * Shows a file instead. A video is shown from the middle of its longest part that isn't in the
- * reel yet, as people often start and stop shakily.
+ * reel yet, as people often start and stop shakily. If the user trimmed it, only that part counts.
  */
 export function swap(
   shots: Shot[],
   shot: Shot,
-  { id, seconds: length }: Picture,
+  { id, seconds: length, part }: Picture,
 ): EditOp & { op: "replace_slot" } {
   const op = { op: "replace_slot", slot: shot.id, media_id: id } as const;
   if (length === null) return { ...op, src_in: 0 };
+  const all = part ?? { from: 0, to: length };
+  let free = { from: all.from, to: all.from };
+  let end = all.from;
   const shown = shots
     .filter((one) => one.media_id === id && one.id !== shot.id)
     .sort((a, b) => a.src_in - b.src_in);
-  let [from, to, end] = [0, 0, 0];
-  for (const next of [...shown.map((one) => one.src_in), length]) {
-    if (next - end > to - from) [from, to] = [end, next];
-    end = Math.max(end, shown.find((one) => one.src_in === next)?.src_out ?? 0);
+  for (const next of [...shown, { src_in: all.to, src_out: all.to }]) {
+    const to = Math.min(next.src_in, all.to);
+    if (to - end > free.to - free.from) free = { from: end, to };
+    end = Math.max(end, next.src_out);
   }
-  if (to - from < seconds(shot)) [from, to] = [0, length];
-  return { ...op, src_in: Math.max(0, (from + to - seconds(shot)) / 2) };
+  if (free.to - free.from < seconds(shot)) free = all;
+  const middle = (free.from + free.to - seconds(shot)) / 2;
+  return {
+    ...op,
+    src_in: Math.max(0, Math.min(middle, length - seconds(shot))),
+  };
 }
 
 /** Which files can be shown in place of a shot's own. Those not in the reel come first. */

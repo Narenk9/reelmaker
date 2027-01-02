@@ -3,6 +3,9 @@ import { NOT_UPLOADED, UPLOADED, WAITING } from "./uploads";
 /** A file in the project's list, with its state in words. */
 export type Row = { id: string; name: string; state: string };
 
+/** In seconds. */
+export type Part = { from: number; to: number };
+
 /** A photo or video that is ready. */
 export type Picture = {
   id: string;
@@ -10,6 +13,8 @@ export type Picture = {
   /** How long a video is. Null for a photo. */
   seconds: number | null;
   leftOut: boolean;
+  /** The part of a video that the user chose. */
+  part?: Part | null;
   /** Whether it came after the last reel. */
   isNew?: boolean;
 };
@@ -53,6 +58,27 @@ export function moveFile(
   const file = all.find((one) => one.id === id)!;
   return others.toSpliced(at < 0 ? others.length : at, 0, file);
 }
+
+export const MIN_PART = 1; // Seconds.
+
+/** Moves the start or the end of a part, or all of it, to a time in the video. */
+export function movePart(
+  { from, to }: Part,
+  edge: "from" | "to" | "both",
+  time: number,
+  length: number,
+): Part {
+  const within = (least: number, most: number) =>
+    Math.round(Math.min(Math.max(time, least), most) * 100) / 100;
+  if (edge === "from") return { from: within(0, to - MIN_PART), to };
+  if (edge === "to") return { from, to: within(from + MIN_PART, length) };
+  const start = within(0, length - (to - from));
+  return { from: start, to: start + to - from };
+}
+
+/** Null for (almost) all of the video. */
+export const partOrAll = (part: Part, length: number): Part | null =>
+  part.from < 0.05 && part.to > length - 0.05 ? null : part;
 
 // Why the worker could not use a file.
 const PROBLEMS: Record<string, string> = {

@@ -85,7 +85,11 @@ def _cut(payload: dict[str, Any], conn: Connection[Any]) -> EDL:
         " where m.project_id = %s order by f.place",
         (payload["files"], payload["project_id"]),
     ).fetchall()
-    moments = [Moment(media_id=str(id), kind=kind, src_out=length) for id, kind, length in files]
+    parts = payload.get("parts") or {}  # Of videos that the user trimmed.
+    moments: list[Moment] = []
+    for id, kind, length in files:
+        start, end = parts.get(str(id), (0, length))
+        moments.append(Moment(media_id=str(id), kind=kind, src_in=start, src_out=end))
     window = Window(start_s=song["start_s"], end_s=song["end_s"])
     keep = set(payload.get("keep") or ())
     return simple_cut(moments, music, window, song["audio_key"], song["cuts"] or (), keep)

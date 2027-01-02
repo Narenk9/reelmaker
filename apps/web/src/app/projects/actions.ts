@@ -1,6 +1,7 @@
 "use server";
 
 import type { EditOps } from "@reelmaker/schemas";
+import type { Part } from "@/lib/files";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseFolder } from "@/lib/drive";
@@ -71,6 +72,23 @@ export async function placeFile(
   const supabase = await createClient();
   const { error } = await supabase.rpc("place_file", { media, before });
   if (error) console.error("Could not move the file", error);
+  revalidatePath(`/projects/${project}`);
+  return !error;
+}
+
+/** Chooses the part of a video the reel may use, or null for all. Returns whether that worked. */
+export async function trimVideo(
+  project: string,
+  media: string,
+  part: Part | null,
+): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("trim_video", {
+    media,
+    from_s: part?.from ?? null,
+    to_s: part?.to ?? null,
+  });
+  if (error) console.error("Could not trim the video", error);
   revalidatePath(`/projects/${project}`);
   return !error;
 }
