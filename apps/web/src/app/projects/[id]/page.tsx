@@ -56,17 +56,20 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   if (!project.data) notFound();
 
   const { title, status, progress, version } = project.data;
-  const reel = version
-    ? await supabase
-        .from("edit_versions")
-        .select(
-          "duration:edl->duration, start:edl->music->start_s, key:edl->music->>audio_key, slots:edl->slots, by:created_by",
-        )
-        .eq("id", version)
-        .single()
-    : null;
-  if (reel?.error)
-    throw new Error("Could not load the reel", { cause: reel.error });
+  const [reel, reelHits] = version
+    ? await Promise.all([
+        supabase
+          .from("edit_versions")
+          .select(
+            "duration:edl->duration, start:edl->music->start_s, key:edl->music->>audio_key, slots:edl->slots, by:created_by",
+          )
+          .eq("id", version)
+          .single(),
+        supabase.rpc("reel_hits", { version }),
+      ])
+    : [null, null];
+  const unread = reel?.error ?? reelHits?.error;
+  if (unread) throw new Error("Could not load the reel", { cause: unread });
   const song = audio.data;
   const parts = section.data as (SongParts & { preview: string }) | null;
   const taps = hits.data as (SongHits & { preview: string }) | null;
@@ -186,20 +189,14 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
           pictures={chosen}
           song={song}
           hasReel={!!version}
-          edited={reel?.data.by === "user"}
+          edited={reel?.data?.by === "user"}
         />
         {reel?.data ? (
           <FinishedReel
             projectId={id}
             pictures={pictures}
             slots={reel.data.slots as unknown as Shot[]}
-            hits={
-              taps?.key === reel.data.key &&
-              Number(taps.start) === Number(reel.data.start)
-                ? taps.hits.map(([time]) => time)
-                : []
-            }
-            editable={song?.key === reel.data.key && song.status === "analyzed"}
+            hits={reelHits!.data as number[] | null}
             making={status === "exporting"}
             reel={{
               version,

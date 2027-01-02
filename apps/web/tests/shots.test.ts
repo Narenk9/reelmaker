@@ -5,8 +5,11 @@ import {
   type EditOp,
   fillGaps,
   hitFrames,
+  othersFor,
   type Shot,
   stretch,
+  swap,
+  withFills,
 } from "../src/lib/shots";
 
 type Row = [string, string, number, number, number, number];
@@ -59,10 +62,11 @@ test("a shot gets longer and shorter from hit to hit", () => {
   expect(length("s5", true)).toBeUndefined(); // A photo is 2 seconds at most.
 });
 
+const picture = (id: string, seconds: number | null, leftOut = false) => ({
+  ...{ id, name: id, seconds, leftOut },
+});
+
 test("a file that is left out is replaced by the closest unused one", () => {
-  const picture = (id: string, seconds: number | null, leftOut = false) => ({
-    ...{ id, name: id, seconds, leftOut },
-  });
   const pictures = [
     picture("far", null),
     picture("p1", null),
@@ -80,4 +84,47 @@ test("a file that is left out is replaced by the closest unused one", () => {
     { op: "replace_slot", slot: "s4", media_id: "near", src_in: 1.25 },
   ]);
   expect(fillGaps(reel, pictures.slice(1)).missing).toBe(1);
+});
+
+test("a long gap gets a file before a short one takes it", () => {
+  const pictures = [
+    picture("p2", null, true),
+    picture("still", null),
+    picture("p3", null, true),
+    picture("clip", 1),
+  ];
+  const { ops, missing } = fillGaps(reel, pictures);
+  expect(missing).toBe(0);
+  expect(ops.map((op) => op.op === "replace_slot" && op.media_id)).toEqual([
+    "still",
+    "clip",
+  ]);
+});
+
+test("a change next to a filled gap is kept together with what fills it", () => {
+  const pictures = [picture("p3", null, true), picture("v1", 8)];
+  const long = new Map([...lengths, ["new", 8]]);
+  const { ops: fills } = fillGaps(reel, [...pictures, picture("new", 8)]);
+  const shown = applyOp(reel, fills[0]!, long, hits)!;
+  // Only because a video follows now: as a photo, it couldn't last longer than 2 seconds.
+  const { op } = stretch(shown, "s4", false, long, hits)!;
+  expect(applyOp(reel, op, long, hits)).toBeNull();
+  const kept = withFills(shown, op, fills, long, hits);
+  expect(kept).toEqual([...fills, op]);
+  const elsewhere = stretch(shown, "s1", false, long, hits)!.op;
+  expect(withFills(shown, elsewhere, fills, long, hits)).toEqual([elsewhere]);
+});
+
+test("swapping doesn't repeat what is shown already", () => {
+  const pictures = ["p1", "p2", "p3"].map((id) => picture(id, null));
+  const ids = (n: number) =>
+    othersFor(reel, reel[n]!, pictures).map(({ id }) => id);
+  expect(ids(1)).toEqual(["p3"]); // Between p1 and p2.
+  // v1 shows 3 to 4.5 of its 8 seconds, so the part after that is the longest.
+  expect(swap(reel, reel[0]!, picture("v1", 8))).toMatchObject({
+    src_in: 5.75,
+  });
+  expect(swap(reel, reel[1]!, picture("v1", 8))).toMatchObject({
+    src_in: 3.25,
+  });
 });

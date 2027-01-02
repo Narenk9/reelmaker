@@ -61,7 +61,7 @@ export function CheckAndMake({
   /** Whether the user changed single shots of the reel. */
   edited: boolean;
 }) {
-  const { saving } = useSteps();
+  const { saving, unmade } = useSteps();
   const { ask, asking, failed } = useMake(projectId);
   const part = song?.status === "analyzed" && song.start !== null;
 
@@ -151,7 +151,7 @@ export function CheckAndMake({
                 ? reelProblem(notReady)
                 : (note ?? "Nothing starts until you press this.")}
             </p>
-            {edited && (
+            {(edited || unmade) && (
               <p>
                 A new reel starts over, without your changes to single shots. To
                 keep those, go on in <b>Your reel</b>.
@@ -199,18 +199,15 @@ export function FinishedReel({
   slots,
   hits,
   pictures,
-  editable,
   making,
 }: {
   projectId: string;
   reel: Reel;
   slots: Shot[];
-  /** Where a cut may be, in seconds in the song. */
-  hits: number[];
+  /** Where a cut may be, in seconds in the song. Null if the song was replaced since. */
+  hits: number[] | null;
   /** All of the project, in the order they were taken. */
   pictures: Picture[];
-  /** Not if the song was replaced since. */
-  editable: boolean;
   making: boolean;
 }) {
   const { version, duration, start, song } = reel;
@@ -250,7 +247,7 @@ export function FinishedReel({
             </li>
           </ol>
         </details>
-        {editable ? (
+        {hits ? (
           <ShotEditor
             key={version}
             projectId={projectId}

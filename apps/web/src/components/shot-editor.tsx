@@ -19,13 +19,14 @@ import {
   applyOp,
   type EditOp,
   fillGaps,
-  fits,
   hitFrames,
   lengthsOf,
+  othersFor,
   seconds,
   type Shot,
   stretch,
   swap,
+  withFills,
 } from "@/lib/shots";
 import { CHECK } from "@/lib/steps";
 
@@ -50,9 +51,12 @@ export function ShotEditor({
   pictures: Picture[];
   making: boolean;
 }) {
-  const { go, saving } = useSteps();
+  const { go, saving, setUnmade } = useSteps();
   const { shown: files, toggle, failed: notSaved } = useLeaveOut(pictures);
-  const [ops, setOps] = useState<EditOp[]>([]);
+  // Each is one change for the user.
+  const [edits, setEdits] = useState<EditOp[][]>([]);
+  // Left out here, and maybe never in the stored reel.
+  const [tookOut, setTookOut] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, startAsking] = useTransition();
@@ -62,41 +66,48 @@ export function ShotEditor({
   const frames = useMemo(() => hitFrames(hits, start), [hits, start]);
   const apply = (from: Shot[], changes: EditOp[]) =>
     changes.reduce((now, op) => applyOp(now, op, lengths, frames) ?? now, from);
+  const ops = edits.flat();
   const mine = apply(slots, ops);
   const { ops: fills, missing } = fillGaps(mine, files);
   const shots = apply(mine, fills);
 
   const byId = new Map(files.map((file) => [file.id, file]));
   const before = new Map(slots.map((slot) => [slot.id, slot]));
-  const inReel = new Set(slots.map((slot) => slot.media_id));
-  const gone = files.filter((file) => file.leftOut && inReel.has(file.id));
-  const changes = ops.length + fills.length + missing;
-  const at = shots.findIndex((shot) => shot.id === open);
-  const shot = shots[at];
+  const known = new Set([...slots.map((slot) => slot.media_id), ...tookOut]);
+  const gone = files.filter((file) => file.leftOut && known.has(file.id));
+  const changes = edits.length + fills.length + missing;
+  const shot = shots.find(({ id }) => id === open);
   const file = shot && byId.get(shot.media_id);
 
+  const unmade = changes > 0 && !making;
+  useEffect(() => {
+    setUnmade(unmade);
+    return () => setUnmade(false);
+  }, [unmade, setUnmade]);
   useLeaveWarning(
-    ops.length && !making
+    edits.length && !making
       ? "Your changes aren't in the reel yet. Leave without them?"
       : null,
   );
 
+  function leave(file: Picture) {
+    setTookOut((ids) => [...ids, file.id]);
+    toggle(file);
+  }
+
   function change(op: EditOp) {
     setProblem(null);
-    setOps((all) => {
-      // What fills a gap becomes the user's own choice once they change that shot.
-      const fill = fills.find(
-        (one) => one.slot === op.slot && op.op === "resize_slot",
-      );
-      const last = all.at(-1);
-      const again =
-        op.op === "replace_slot" &&
-        last?.op === op.op &&
-        last.slot === op.slot &&
-        last.media_id === op.media_id;
-      // Sliding along a video counts as one change.
-      return [...(again ? all.slice(0, -1) : all), ...(fill ? [fill] : []), op];
-    });
+    const last = edits.at(-1)?.at(-1);
+    // Sliding along a video counts as one change.
+    const again =
+      op.op === "replace_slot" &&
+      last?.op === op.op &&
+      last.slot === op.slot &&
+      last.media_id === op.media_id;
+    setEdits([
+      ...(again ? edits.slice(0, -1) : edits),
+      withFills(shots, op, fills, lengths, frames),
+    ]);
   }
 
   const make = () =>
@@ -131,10 +142,10 @@ export function ShotEditor({
                 : `${changes} changes`}
           </p>
           <div className="flex gap-3">
-            {ops.length > 0 && (
+            {edits.length > 0 && (
               <button
                 className="min-h-11 px-3 font-bold underline"
-                onClick={() => setOps(ops.slice(0, -1))}
+                onClick={() => setEdits(edits.slice(0, -1))}
               >
                 Undo
               </button>
@@ -194,7 +205,7 @@ export function ShotEditor({
                   role="checkbox"
                   aria-checked={!used.leftOut}
                   aria-label={`Keep shot ${n + 1}`}
-                  onClick={() => toggle(used)}
+                  onClick={() => leave(used)}
                   className="absolute top-0 left-0 grid size-11 place-items-center -outline-offset-3"
                 >
                   <span
@@ -227,7 +238,7 @@ export function ShotEditor({
           <OneShot
             key={shot.id}
             shot={shot}
-            number={at + 1}
+            number={shots.indexOf(shot) + 1}
             file={file}
             files={files}
             shots={shots}
@@ -236,7 +247,7 @@ export function ShotEditor({
             }
             onChange={change}
             onLeaveOut={() => {
-              toggle(file);
+              leave(file);
               dialog.current!.close();
             }}
             onClose={() => dialog.current!.close()}
@@ -275,10 +286,7 @@ function OneShot({
   const lost = longer ? shots.length - longer.shots.length : 0;
   const room = file.seconds === null ? 0 : file.seconds - length;
   const used = new Set(shots.map((one) => one.media_id));
-  const others = files
-    .filter((one) => !one.leftOut && one.id !== file.id)
-    .filter((one) => fits(shot, one.seconds))
-    .sort((a, b) => Number(used.has(a.id)) - Number(used.has(b.id)));
+  const others = othersFor(shots, shot, files);
 
   return (
     <div className="flex flex-col gap-4">
@@ -303,7 +311,7 @@ function OneShot({
                   aria-label={`Show ${one.name}`}
                   className="size-full overflow-hidden rounded-lg bg-tint"
                   onClick={() => {
-                    onChange(swap(shot, one));
+                    onChange(swap(shots, shot, one));
                     setSwapping(false);
                   }}
                 >
@@ -426,7 +434,7 @@ function OneShot({
                 Swap
               </button>
               <button className="btn" onClick={onLeaveOut}>
-                Leave out
+                {file.leftOut ? "Use in the reel" : "Leave out"}
               </button>
               <button className="btn-main" onClick={onClose}>
                 Done

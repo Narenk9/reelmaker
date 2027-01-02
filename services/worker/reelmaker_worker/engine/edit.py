@@ -5,6 +5,7 @@ tested with tests/golden/edit.json.
 """
 
 from collections.abc import Collection, Mapping
+from itertools import pairwise
 from math import floor
 
 from reelmaker_worker.domain.edit_ops import EditOps, ReplaceSlot, ResizeSlot
@@ -30,6 +31,8 @@ def apply_edits(
             slots[at] = _replace(slots[at], op, lengths)
         else:
             slots = _resize(slots, at, op, lengths, allowed)
+        if any(a.media_id == b.media_id and not a.src_out for a, b in pairwise(slots)):
+            raise BadEdit("the same photo twice in a row")
     return edl.model_copy(update={"slots": slots})
 
 
@@ -77,7 +80,8 @@ def _show(
     src_out = 0.0
     if length is None:
         # A photo that was longer already may stay so.
-        if frames > max(MAX_SLOT, _frame(slot.end) - _frame(slot.start)):
+        before = 0 if slot.src_out else _frame(slot.end) - _frame(slot.start)
+        if frames > max(MAX_SLOT, before):
             raise BadEdit("too long for a photo")
         src_in = 0.0
     else:

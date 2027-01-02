@@ -1,5 +1,21 @@
 -- The user changes single shots of a finished reel (ADR-0036).
 
+-- Where cuts may be in a reel, in seconds in its song. Null if the song was replaced since.
+create function public.reel_hits(version uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select (select coalesce(jsonb_agg(h -> 'time_s' order by n), '[]')
+      from jsonb_array_elements(m.energy) with ordinality as hits (h, n)
+      where (h ->> 'time_s')::numeric between (v.edl #>> '{music,start_s}')::numeric
+        and (v.edl #>> '{music,end_s}')::numeric)
+    from public.edit_versions v
+    join public.audio_sources a on a.project_id = v.project_id
+      and a.audio_key = v.edl #>> '{music,audio_key}' and a.status = 'analyzed'
+    join public.music_analyses m on m.sha256 = a.sha256
+    where v.id = version and public.is_project_owner(v.project_id)
+$$;
+revoke execute on function public.reel_hits(uuid) from public, anon;
+grant execute on function public.reel_hits(uuid) to authenticated;
+
 -- `version` is the one the user looked at. Each asked-for set of changes is one job, which
 -- makes a new version from it.
 create function public.edit_reel(project uuid, version uuid, ops jsonb) returns void

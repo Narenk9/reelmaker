@@ -83,6 +83,16 @@
       "changed": null
     },
     {
+      "name": "not a photo for as long as a longer video",
+      "ops": [{ "op": "resize_slot", "slot": "s2", "end": 4 }, { "op": "replace_slot", "slot": "s2", "media_id": "p2", "src_in": 0 }],
+      "changed": null
+    },
+    {
+      "name": "not the same photo twice in a row",
+      "ops": [{ "op": "replace_slot", "slot": "s4", "media_id": "p3", "src_in": 0 }],
+      "changed": null
+    },
+    {
       "name": "not with a file that isn't there",
       "ops": [{ "op": "replace_slot", "slot": "s1", "media_id": "gone", "src_in": 0 }],
       "changed": null

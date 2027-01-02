@@ -19,6 +19,9 @@ type Shared = {
   go: (step: number) => void;
   /** Whether a choice is still being saved. A reel made now could miss it. */
   saving: boolean;
+  /** Whether there are changes to shots that aren't in a reel yet. */
+  unmade: boolean;
+  setUnmade: (unmade: boolean) => void;
   /** Counts as saving until the promise ends. */
   save: <T>(work: Promise<T>) => Promise<T>;
 };
@@ -63,6 +66,7 @@ export function StepByStep({
     (to: number) => setStep(Math.min(Math.max(to, FILES), last)),
     [last],
   );
+  const [unmade, setUnmade] = useState(false);
   const [saves, setSaves] = useState(0);
   const save = useCallback(async <T,>(work: Promise<T>) => {
     setSaves((n) => n + 1);
@@ -73,8 +77,8 @@ export function StepByStep({
     }
   }, []);
   const shared = useMemo(
-    () => ({ step, go, saving: saves > 0, save }),
-    [step, go, saves, save],
+    () => ({ step, go, saving: saves > 0, save, unmade, setUnmade }),
+    [step, go, saves, save, unmade],
   );
 
   // Starts each step at its top, and tells screen readers about it.
