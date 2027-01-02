@@ -1,7 +1,7 @@
 # Graph Report - reel_maker  (2027-01-02)
 
 ## Corpus Check
-- 243 files · ~92,398 words
+- 243 files · ~92,428 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 12, .example 1, .csv 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `43eed10e`
+- Built from commit: `1a6e6b8d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -142,16 +142,16 @@
 10. `public.media_items` - 26 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `1. Inputs` --references--> `MusicAnalysis`  [INFERRED]
-  docs/EDIT_ENGINE.md → services/worker/reelmaker_worker/domain/music.py
 - `1. Principles` --references--> `Storage`  [INFERRED]
   docs/ARCHITECTURE.md → services/worker/reelmaker_worker/storage.py
 - `5. Ingest` --references--> `Storage`  [INFERRED]
   docs/plans/M1-walking-skeleton.md → services/worker/reelmaker_worker/storage.py
+- `1. Inputs` --references--> `MusicAnalysis`  [INFERRED]
+  docs/EDIT_ENGINE.md → services/worker/reelmaker_worker/domain/music.py
 - `8. Render and export` --references--> `simple_cut()`  [INFERRED]
   docs/plans/M1-walking-skeleton.md → services/worker/reelmaker_worker/engine/simple_cut.py
-- `9. Progress and download` --references--> `make_reel()`  [INFERRED]
-  docs/plans/M1-walking-skeleton.md → services/worker/reelmaker_worker/jobs/handlers/reel.py
+- `5. Ports` --references--> `render_segment()`  [INFERRED]
+  docs/ARCHITECTURE.md → services/worker/reelmaker_worker/media/render.py
 
 ## Import Cycles
 - None detected.
@@ -559,7 +559,7 @@ Nodes (4): ADR-0034: Google Photos files are copied while the page is open, Cons
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `EDIT ENGINE: AI director, code editor` connect `EDIT ENGINE: AI director, code editor` to `shot-editor.tsx`, `docs/README.md`?**
-  _High betweenness centrality (0.352) - this node is a cross-community bridge._
+  _High betweenness centrality (0.341) - this node is a cross-community bridge._
 - **Are the 37 inferred relationships involving `MemoryStorage` (e.g. with `test_a_file_google_keeps_back_is_named()` and `test_a_folder_is_copied()`) actually correct?**
   _`MemoryStorage` has 37 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `reelmaker-worker`, `GRAPHIFY_QUERY_LOG_DISABLE`, `uv` to the rest of the system?**
@@ -567,7 +567,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `UX: screens and interactions (mobile-first)` be split into smaller, more focused modules?**
   _Cohesion score 0.09146341463414634 - nodes in this community are weakly interconnected._
 - **Why does `4. Edit operations (refinement vocabulary)` connect `shot-editor.tsx` to `EDIT ENGINE: AI director, code editor`?**
-  _High betweenness centrality (0.313) - this node is a cross-community bridge._
+  _High betweenness centrality (0.302) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `drain()` (e.g. with `JobQueue` and `Storage`) actually correct?**
   _`drain()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
