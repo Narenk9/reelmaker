@@ -15,6 +15,7 @@ import type { Shot } from "@/lib/shots";
 import { CHECK, CUTS, FILES, REEL, SONG } from "@/lib/steps";
 import {
   isShort,
+  listed,
   type Reel,
   type ReelHits,
   reelProblem,
@@ -53,6 +54,7 @@ export function CheckAndMake({
   hasReel,
   canEdit,
   edited,
+  changes,
 }: {
   projectId: string;
   status: string;
@@ -69,8 +71,10 @@ export function CheckAndMake({
   canEdit: boolean;
   /** Whether the user changed single shots of the reel. */
   edited: boolean;
+  /** What was chosen since the reel was made, in words. New files aside. */
+  changes: string[];
 }) {
-  const { go, saving, unmade } = useSteps();
+  const { go, saving, unsaved, unmade } = useSteps();
   const { ask, asking, failed } = useMake(projectId);
   const part = song?.status === "analyzed" && song.start !== null;
   const late = canEdit ? pictures.filter((one) => one.isNew).length : 0;
@@ -149,6 +153,18 @@ export function CheckAndMake({
             {(failed || status === "failed") && (
               <p role="alert">{reelProblem(failed ? null : error)}</p>
             )}
+            {unsaved && (
+              <p role="alert">
+                Your last change wasn&apos;t saved. Please go back and make it
+                again.
+              </p>
+            )}
+            {changes.length > 0 && (
+              <p className="card w-full">
+                <b>Your reel doesn&apos;t show this yet:</b> {listed(changes)}.
+                Make a new reel to see it.
+              </p>
+            )}
             {late > 0 && (
               <div className="card flex w-full flex-col items-center gap-3">
                 <p>
@@ -160,7 +176,9 @@ export function CheckAndMake({
                   stay.
                 </p>
                 <button
-                  className="btn-main min-h-16 px-12 text-xl"
+                  className={
+                    changes.length ? "btn" : "btn-main min-h-16 px-12 text-xl"
+                  }
                   onClick={() => go(REEL)}
                 >
                   Go to your reel
@@ -168,7 +186,11 @@ export function CheckAndMake({
               </div>
             )}
             <button
-              className={late ? "btn" : "btn-main min-h-16 px-12 text-xl"}
+              className={
+                late && !changes.length
+                  ? "btn"
+                  : "btn-main min-h-16 px-12 text-xl"
+              }
               disabled={asking || saving || !!notReady}
               onClick={ask}
             >
@@ -228,6 +250,7 @@ export function FinishedReel({
   hits,
   pictures,
   making,
+  changes,
 }: {
   projectId: string;
   reel: Reel;
@@ -237,7 +260,10 @@ export function FinishedReel({
   /** All of the project, in the order they were taken. */
   pictures: Picture[];
   making: boolean;
+  /** As in the Check step. */
+  changes: string[];
 }) {
+  const { go } = useSteps();
   const { version, duration, start, song } = reel;
 
   return (
@@ -245,6 +271,16 @@ export function FinishedReel({
       <Player key={version} version={version} />
       <div className="flex flex-col gap-5">
         <h2>Your reel</h2>
+        {changes.length > 0 && !making && (
+          <div className="card flex flex-wrap items-center gap-x-6 gap-y-3">
+            <p className="min-w-0 flex-1 basis-64">
+              <b>Your reel doesn&apos;t show this yet:</b> {listed(changes)}.
+            </p>
+            <button className="btn-main" onClick={() => go(CHECK)}>
+              Update my reel
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-3">
           <a className="btn-main" href={`${reelUrl(version, "no_audio")}?save`}>
             Save video without the song

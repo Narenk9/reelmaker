@@ -63,3 +63,65 @@ export function fileName(title: string, variant: Variant): string {
   const clean = title.replace(/[\p{C}\s\\/:*?"<>|]+/gu, " ").trim() || "Reel";
   return `${clean} (${variant === "no_audio" ? "no song" : "with song"}).mp4`;
 }
+
+/** What a reel is made from. */
+export type Choices = {
+  song: {
+    audio_key: string;
+    start_s: number | null;
+    cuts: number[] | null;
+  } | null;
+  /** In the order of the reel, without those left out. */
+  files: string[];
+  /** The start and end of the videos that the user trimmed. */
+  parts: Record<string, [number, number]>;
+};
+
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * What changed since the last whole reel, in words. `inReel` are the files it shows now, which
+ * can differ, because the user may have put in or taken out single shots.
+ */
+export function notInReel(
+  made: Choices | null,
+  now: Choices,
+  inReel: Set<string>,
+): { files: string | null; others: string[] } {
+  if (!made) return { files: null, others: [] };
+  const count = (n: number, what: string) =>
+    `${n} ${what}${n === 1 ? "" : "s"}`;
+  const before = new Set(made.files);
+  const chosen = new Set(now.files);
+  const more = now.files.filter((id) => !before.has(id) && !inReel.has(id));
+  const gone = [...inReel].filter((id) => !chosen.has(id)).length;
+  const moved = !same(
+    made.files.filter((id) => chosen.has(id)),
+    now.files.filter((id) => before.has(id)),
+  );
+  const trimmed = now.files.filter(
+    (id) => before.has(id) && !same(made.parts[id], now.parts[id]),
+  ).length;
+
+  const others: string[] = [];
+  if (moved) others.push("the new order");
+  if (gone) others.push(`${count(gone, "file")} left out`);
+  if (trimmed) others.push(`the new part of ${count(trimmed, "video")}`);
+  if (now.song && now.song.audio_key !== made.song?.audio_key)
+    others.push("the new song");
+  else if (now.song && now.song.start_s !== made.song?.start_s)
+    others.push("the new part of the song");
+  if (now.song && !same(now.song.cuts, made.song?.cuts))
+    others.push(now.song.cuts ? "your cuts" : "automatic cuts");
+  return {
+    files: more.length ? count(more.length, "more file") : null,
+    others,
+  };
+}
+
+/** Such as "a, b and c". */
+export const listed = (words: string[]) =>
+  words.length < 2
+    ? (words[0] ?? "")
+    : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;

@@ -12,7 +12,7 @@ import { Uploader } from "@/components/uploader";
 import type { SongHits } from "@/lib/cuts";
 import { aimAt, fileState, type Picture } from "@/lib/files";
 import { UUID } from "@/lib/projects";
-import { leftOut } from "@/lib/reels";
+import { type Choices, leftOut, notInReel } from "@/lib/reels";
 import type { ReelHits } from "@/lib/reels";
 import type { Shot } from "@/lib/shots";
 import { clock, type SongParts } from "@/lib/songs";
@@ -28,7 +28,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
       supabase
         .from("projects")
         .select(
-          "title, status, error, progress, import, version:current_version_id",
+          "title, status, error, progress, import, version:current_version_id, made_from",
         )
         .eq("id", id)
         .neq("status", "deleted")
@@ -124,6 +124,22 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
       isNew: Date.parse(created_at ?? "") > made && !inReel.has(id),
     }));
   const chosen = pictures.filter((picture) => !picture.leftOut);
+  const since = notInReel(
+    (reel?.data && (project.data.made_from as Choices | null)) ?? null,
+    {
+      song:
+        song?.status === "analyzed"
+          ? { audio_key: song.key, start_s: song.start, cuts: song.cuts }
+          : null,
+      files: chosen.map((file) => file.id),
+      parts: Object.fromEntries(
+        chosen.flatMap(({ id, part }) =>
+          part ? [[id, [part.from, part.to] as [number, number]]] : [],
+        ),
+      ),
+    },
+    inReel,
+  );
   const isPreparing = statuses.includes("uploaded");
   const isImporting = project.data.import?.state === "running";
   const notReady = isImporting
@@ -162,6 +178,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
               ? REEL
               : FILES
         }
+        changes={[since.files, ...since.others].filter((one) => one !== null)}
         notes={[
           pictures.length
             ? `${chosen.length} of ${pictures.length} for the reel`
@@ -231,6 +248,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
           hasReel={!!version}
           canEdit={!!reelHits?.data}
           edited={reel?.data?.by === "user"}
+          changes={status === "exporting" ? [] : since.others}
         />
         {reel?.data ? (
           <FinishedReel
@@ -239,6 +257,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
             slots={reel.data.slots as unknown as Shot[]}
             hits={reelHits!.data as ReelHits | null}
             making={status === "exporting"}
+            changes={since.others}
             reel={{
               version,
               duration: Number(reel.data.duration),

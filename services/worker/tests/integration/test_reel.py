@@ -373,3 +373,24 @@ def test_faces_stay_in_the_frame(
     ask(db)
     runner.drain(db, storage, "w1")
     assert len(looked) == before, "it looks at each file only once"
+
+
+def test_the_project_knows_what_its_reel_was_made_from(db: Db, storage: MemoryStorage) -> None:
+    ask(db)
+    assert one(db, "select made_from from projects") == (None,), "only once it is there"
+    runner.drain(db, storage, "w1")
+    made, version, edl = one(
+        db,
+        "select made_from, v.id, v.edl from projects p"
+        " join edit_versions v on v.id = current_version_id",
+    )
+    order = db.execute("select id from file_order(%s) order by place", (PROJECT,)).fetchall()
+    assert made["files"] == [str(id) for (id,) in order]
+    assert (made["song"]["start_s"], made["song"]["cuts"], made["parts"]) == (10, None, {})
+
+    clip = next(slot for slot in edl["slots"] if slot["src_out"])
+    op = {"op": "replace_slot", "slot": clip["id"], "media_id": clip["media_id"], "src_in": 0}
+    with as_user(db, OWNER):
+        db.execute("select edit_reel(%s, %s, %s)", (PROJECT, version, Jsonb([op])))
+    runner.drain(db, storage, "w1")
+    assert one(db, "select status, made_from from projects") == ("done", made)

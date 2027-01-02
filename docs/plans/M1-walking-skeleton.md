@@ -159,6 +159,12 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Implement as in [ADR-0040](../adr/0040-keep-faces-in-the-frame.md)
 - [ ] The owner tries it on the real trip
 
+### 9m. Save each step
+**Files:** `supabase/migrations/20270102800000_made_from.sql`, `jobs/handlers/reel.py`, `apps/web/src/components/steps.tsx`, `reel-maker.tsx`, `lib/reels.ts`
+- [x] Tests: each kind of change is named; files put in or taken out by hand aren't; changing one shot keeps what the reel was made from
+- [x] Implement as in [ADR-0041](../adr/0041-save-each-step.md)
+- [ ] The owner tries it on the real trip
+
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`

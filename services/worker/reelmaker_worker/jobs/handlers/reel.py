@@ -59,12 +59,14 @@ def make_reel(payload: dict[str, Any], conn: Connection[Any], storage: Storage) 
             (reason, project_id, reel),
         )
         return
+    choices = {name: payload.get(name) or {} for name in ("song", "files", "parts")}
     # Only now, so that an earlier reel stays until this one can be watched.
     conn.execute(
         "update projects set status = 'done', error = null, current_version_id = %s,"
-        " reel_files = %s, reels_expire_at = now() + interval '90 days'"
+        " reel_files = %s, made_from = coalesce(%s, made_from),"
+        " reels_expire_at = now() + interval '90 days'"
         " where id = %s and wanted_reel = %s",
-        (version, Jsonb(payload["files"]), project_id, reel),
+        (version, Jsonb(payload["files"]), None if ops else Jsonb(choices), project_id, reel),
     )
 
 

@@ -128,7 +128,7 @@ def _insert(
     def new(place: Slot) -> Slot:
         end = min(place.end, place.start + MAX_SLOT / FPS)
         ids = {"id": op.slot, "media_id": op.media_id}
-        return Slot(**ids, start=place.start, end=end, src_in=0, src_out=0)
+        return Slot(**ids, crop=None, start=place.start, end=end, src_in=0, src_out=0)
 
     if op.out is not None:
         at = _position(slots, op.out)

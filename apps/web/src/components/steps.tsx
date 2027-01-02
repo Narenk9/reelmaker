@@ -12,17 +12,20 @@ import {
   useState,
 } from "react";
 import { Icon } from "@/components/icon";
-import { CHECK, FILES, REEL, STEPS } from "@/lib/steps";
+import { listed } from "@/lib/reels";
+import { CHECK, CUTS, FILES, REEL, STEPS } from "@/lib/steps";
 
 type Shared = {
   step: number;
   go: (step: number) => void;
   /** Whether a choice is still being saved. A reel made now could miss it. */
   saving: boolean;
+  /** Whether the last choice couldn't be saved. */
+  unsaved: boolean;
   /** Whether there are changes to shots that aren't in a reel yet. */
   unmade: boolean;
   setUnmade: (unmade: boolean) => void;
-  /** Counts as saving until the promise ends. */
+  /** Counts as saving until the promise ends. Every choice goes through this. */
   save: <T>(work: Promise<T>) => Promise<T>;
 };
 const Steps = createContext<Shared | null>(null);
@@ -42,6 +45,7 @@ export function StepByStep({
   hasReel,
   status,
   notes,
+  changes,
   children,
 }: {
   title: string;
@@ -52,6 +56,8 @@ export function StepByStep({
   status: string;
   /** A short summary under each step. */
   notes: string[];
+  /** What was chosen since the reel was made, in words. */
+  changes: string[];
   children: ReactNode[];
 }) {
   const [step, setStep] = useState(first);
@@ -68,17 +74,47 @@ export function StepByStep({
   );
   const [unmade, setUnmade] = useState(false);
   const [saves, setSaves] = useState(0);
-  const save = useCallback(async <T,>(work: Promise<T>) => {
-    setSaves((n) => n + 1);
-    try {
-      return await work;
-    } finally {
-      setSaves((n) => n - 1);
-    }
+  const [unsaved, setUnsaved] = useState(false);
+  const failed = useRef(false);
+  const running = useRef(new Set<Promise<unknown>>());
+  const note = useCallback((bad: boolean) => {
+    failed.current = bad;
+    setUnsaved(bad);
   }, []);
+  const save = useCallback(
+    async <T,>(work: Promise<T>) => {
+      setSaves((n) => n + 1);
+      running.current.add(work);
+      try {
+        const answer = await work;
+        // Without an answer it was only a pause before the real request.
+        if (answer !== undefined)
+          note(!answer || ["changed", "failed"].includes(String(answer)));
+        return answer;
+      } catch (error) {
+        note(true);
+        throw error;
+      } finally {
+        running.current.delete(work);
+        setSaves((n) => n - 1);
+      }
+    },
+    [note],
+  );
+  const [waiting, setWaiting] = useState(false);
+
+  /** Goes on once everything is stored. After a failure it stays, so that the user sees it. */
+  async function saveAndGoOn() {
+    setWaiting(true);
+    while (running.current.size) await Promise.allSettled([...running.current]);
+    setWaiting(false);
+    if (!failed.current) return go(step + 1);
+    // The choice is back to what it was. The next press goes on with that.
+    failed.current = false;
+  }
   const shared = useMemo(
-    () => ({ step, go, saving: saves > 0, save, unmade, setUnmade }),
-    [step, go, saves, save, unmade],
+    () => ({ step, go, saving: saves > 0, unsaved, save, unmade, setUnmade }),
+    [step, go, saves, unsaved, save, unmade],
   );
 
   // Starts each step at its top, and tells screen readers about it.
@@ -162,22 +198,47 @@ export function StepByStep({
             onClick={() => go(step + 1)}
           />
         </main>
-        <footer className="flex items-center justify-between gap-4 border-t border-line px-4 py-3 md:hidden">
+        <footer
+          className={`flex items-center justify-between gap-4 border-t border-line px-4 py-3 md:justify-end md:px-8 ${step > CUTS ? "md:hidden" : ""}`}
+        >
           <button
-            className="btn"
+            className="btn md:hidden"
             disabled={step === FILES}
             onClick={() => go(step - 1)}
           >
             Back
           </button>
-          <p className="text-center text-sm text-soft">{notes[step]}</p>
-          <button
-            className={step < CHECK ? "btn-main" : "btn"}
-            disabled={step >= last}
-            onClick={() => go(step + 1)}
-          >
-            Next
-          </button>
+          <div className="text-center text-sm text-soft md:text-right md:text-base">
+            <p className="md:hidden">{notes[step]}</p>
+            {step <= CUTS && (
+              <p role="status">
+                {saves > 0
+                  ? "Saving…"
+                  : unsaved
+                    ? "Your last change wasn't saved. Please make it again."
+                    : changes.length
+                      ? `Saved. Not in your reel yet: ${listed(changes)}.`
+                      : "Everything is saved."}
+              </p>
+            )}
+          </div>
+          {step <= CUTS ? (
+            <button
+              className="btn-main shrink-0"
+              disabled={waiting}
+              onClick={saveAndGoOn}
+            >
+              Save<span className="hidden sm:inline">&nbsp;and go on</span>
+            </button>
+          ) : (
+            <button
+              className="btn"
+              disabled={step >= last}
+              onClick={() => go(step + 1)}
+            >
+              Next
+            </button>
+          )}
         </footer>
       </div>
     </Steps>
