@@ -1,10 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { finishSong, startSong } from "@/app/projects/actions";
 import { useRefresh } from "@/components/auto-refresh";
-import { cutsState, type Song, songProblem, songState } from "@/lib/songs";
+import { Icon } from "@/components/icon";
+import { useUpload } from "@/components/steps";
+import { useLeaveWarning } from "@/components/use-leave-warning";
+import { type Song, songProblem, songState } from "@/lib/songs";
 
 const MAX_TRIES = 10; // For one step. With growing pauses this is over 3 minutes.
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,12 +54,19 @@ async function send(project: string, form: FormData): Promise<string | null> {
 export function SongUpload({
   projectId,
   song,
+  children,
 }: {
   projectId: string;
   song: Song | null;
+  /** For a song that is ready. */
+  children?: ReactNode;
 }) {
   const refresh = useRefresh();
   const [sending, setSending] = useState(false);
+  useUpload(sending);
+  useLeaveWarning(
+    sending ? "Your song is still uploading. Leave anyway?" : null,
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
   const working = song?.status === "uploaded";
@@ -76,51 +85,39 @@ export function SongUpload({
   }
 
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold">Song</h2>
+    <div className="flex flex-col gap-5">
+      <h2>Song</h2>
       {song && !sending && !problem && (
-        <p role="status" className="break-words">
-          <b>{song.title}</b>: {songState(song)}
-        </p>
+        <div className="card flex flex-wrap items-center gap-4">
+          <span className="rounded-full bg-deep p-4 text-white">
+            <Icon name="song" className="size-7" />
+          </span>
+          <p role="status" className="min-w-0 flex-1 basis-52 break-words">
+            <b className="block text-lg">{song.title}</b>
+            {songState(song)}
+          </p>
+          {usable && !replacing && (
+            <button className="btn" onClick={() => setReplacing(true)}>
+              Choose another song
+            </button>
+          )}
+        </div>
       )}
       {usable && !replacing ? (
-        <div className="flex flex-col items-start gap-3">
-          {song.preview && (
-            <>
-              <Link
-                href={`/projects/${projectId}/song`}
-                className="w-full rounded-lg border p-3 text-center font-medium"
-              >
-                Choose another part
-              </Link>
-              <p>{cutsState(song.cuts)}</p>
-              <Link
-                href={`/projects/${projectId}/cuts`}
-                className="w-full rounded-lg border p-3 text-center font-medium"
-              >
-                {song.cuts ? "Change your cuts" : "Tap your own cuts"}
-              </Link>
-            </>
-          )}
-          <button className="underline" onClick={() => setReplacing(true)}>
-            Choose another song
-          </button>
-        </div>
+        children
       ) : (
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
+        <form
+          onSubmit={submit}
+          className="mx-auto flex w-full max-w-lg flex-col gap-4"
+        >
+          <label className="flex flex-col gap-1 font-semibold">
             Song title
-            <input
-              className="rounded-lg border p-3"
-              name="title"
-              maxLength={100}
-              required
-            />
+            <input className="field" name="title" maxLength={100} required />
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1 font-semibold">
             Song file
             <input
-              className="rounded-lg border p-3"
+              className="field"
               name="file"
               type="file"
               accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac"
@@ -129,7 +126,7 @@ export function SongUpload({
           </label>
           <label className="flex items-start gap-3">
             <input
-              className="mt-1 size-5 shrink-0"
+              className="mt-1 size-5 shrink-0 accent-main"
               type="checkbox"
               name="rights"
               required
@@ -145,14 +142,23 @@ export function SongUpload({
             their app.
           </p>
           {problem && <p role="alert">{songProblem(problem)}</p>}
-          <button
-            disabled={sending}
-            className="w-full rounded-lg bg-black p-3 font-medium text-white disabled:opacity-50"
-          >
+          <button disabled={sending} className="btn-main">
             {sending ? "Uploading…" : "Add song"}
           </button>
+          {replacing && !sending && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setReplacing(false);
+                setProblem(null);
+              }}
+            >
+              Keep this song
+            </button>
+          )}
         </form>
       )}
-    </section>
+    </div>
   );
 }

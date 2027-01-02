@@ -2,6 +2,7 @@ import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListPartsCommand,
@@ -11,10 +12,11 @@ import {
   type ServiceOutputTypes,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { PART_BYTES } from "./parts";
 
-const LINK_SECONDS = 15 * 60;
+export const LINK_SECONDS = 15 * 60;
 
 /** A file that the database has already allowed this user to upload. */
 export type PendingFile = { key: string; bytes: number };
@@ -134,3 +136,32 @@ const encodeRfc5987 = (text: string) =>
     /['()*]/g,
     (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
   );
+
+/** Stores a file of unknown size while it arrives, holding only a few MB of it at a time. */
+export async function storeStream(
+  Key: string,
+  Body: ReadableStream<Uint8Array>,
+  ContentType: string,
+  signal: AbortSignal,
+) {
+  const { client, Bucket } = storage();
+  const upload = new Upload({
+    client,
+    params: { Bucket, Key, Body, ContentType },
+    partSize: PART_BYTES,
+    queueSize: 2,
+  });
+  const stop = () => void upload.abort();
+  signal.addEventListener("abort", stop);
+  try {
+    await upload.done();
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
+
+/** Deletes a stored file that no longer belongs to anything. */
+export async function remove(Key: string) {
+  const { client, Bucket } = storage();
+  await client.send(new DeleteObjectCommand({ Bucket, Key }));
+}

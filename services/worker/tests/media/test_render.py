@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from reelmaker_worker.domain.edl import Crop
 from reelmaker_worker.media.render import add_song, join, render_segment
 from tests.media.make import ffmpeg, photo, video
 
@@ -165,3 +166,33 @@ def test_the_song_starts_where_the_part_does(tmp_path: Path) -> None:
     top = max(map(abs, samples))
     first = next(n for n, v in enumerate(samples) if abs(v) > top / 2)
     assert first / 1000 == pytest.approx(1, abs=0.02)
+
+
+def colours(path: Path, number: int) -> list[str]:
+    """Of the first and last pixel of the middle row."""
+    row = frame(path, number)[8 * 27 : 9 * 27]
+    return ["red" if pixel[0] > pixel[2] else "blue" for pixel in (row[:3], row[-3:])]
+
+
+def test_the_crop_shows_what_it_is_told(tmp_path: Path) -> None:
+    source, out = photo(tmp_path / "a.jpg", size=(1600, 900)), tmp_path / "a.mp4"
+    for at, side in ((0.2, "red"), (0.8, "blue")):
+        render_segment(source, "photo", 0, 10, out, Crop(start=at, end=at))
+        assert colours(out, 0) == colours(out, 9) == [side, side]
+
+
+def apart(a: bytes, b: bytes) -> float:
+    """How different two pictures are on average, of 255."""
+    return sum(abs(x - y) for x, y in zip(a, b, strict=True)) / len(a)
+
+
+def test_a_moving_crop_starts_and_ends_where_it_should(tmp_path: Path) -> None:
+    source, out = video(tmp_path / "a.mp4", size="640x360", seconds=2), tmp_path / "out.mp4"
+    render_segment(source, "video", 0.5, 20, out, Crop(start=0.2, end=0.8))
+    found = probe(out, "-show_streams", "-count_frames")["streams"][0]
+    assert (found["width"], found["height"], found["nb_read_frames"]) == (1080, 1920, "20")
+    for number, at in ((0, 0.2), (19, 0.8)):
+        still = tmp_path / "still.mp4"
+        render_segment(source, "video", 0.5, 20, still, Crop(start=at, end=at))
+        assert apart(frame(out, number), frame(still, number)) < 4
+    assert apart(frame(out, 0), frame(still, 0)) > 20

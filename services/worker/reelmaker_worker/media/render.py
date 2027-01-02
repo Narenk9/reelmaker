@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from reelmaker_worker.domain.edl import FPS
+from reelmaker_worker.domain.edl import FPS, Crop
 from reelmaker_worker.media.tools import run
 from reelmaker_worker.music.analyse import FORMATS
 from reelmaker_worker.music.preview import IN_A_ROW
@@ -21,16 +21,19 @@ FADE_IN_S, FADE_OUT_S = 0.02, 0.3  # Without them the song starts and stops with
 
 
 def render_segment(
-    source: Path, kind: Literal["photo", "video"], src_in: float, frames: int, out: Path
+    source: Path,
+    kind: Literal["photo", "video"],
+    src_in: float,
+    frames: int,
+    out: Path,
+    crop: Crop | None = None,
 ) -> None:
     """One slot of the reel, without sound. `source` is a proxy."""
     matrix, late_s = ("auto", 0.0) if kind == "photo" else _facts(source)
     filters = (
         "setpts=PTS-STARTPTS",
         f"fps={FPS}",
-        f"crop='min(iw,ih*{WIDTH}/{HEIGHT})':'min(ih,iw*{HEIGHT}/{WIDTH})'",
-        f"scale={WIDTH}:{HEIGHT}:flags=bicubic"
-        f":in_color_matrix={matrix}:out_color_matrix=bt709:out_range=tv",
+        *_fit(crop, frames, f"in_color_matrix={matrix}:out_color_matrix=bt709:out_range=tv"),
         "setsar=1",
         "format=yuv420p",
         # If the clip is a moment shorter than it says, its last picture stays.
@@ -96,6 +99,23 @@ def _loudness(read: tuple[str | Path, ...], part: str) -> float:
         bad="render_failed",
     )  # fmt: skip
     return float(report.decode().rsplit("=", 1)[-1])
+
+
+def _fit(crop: Crop | None, frames: int, colours: str) -> tuple[str, str]:
+    """Cuts out what is shown, in the size of the reel."""
+    size = f"'min(iw,ih*{WIDTH}/{HEIGHT})':'min(ih,iw*{HEIGHT}/{WIDTH})'"
+    scale = f"flags=bicubic:{colours}"
+    if not crop:
+        return f"crop={size}", f"scale={WIDTH}:{HEIGHT}:{scale}"
+    if crop.start == crop.end:
+        place = f"'iw*{crop.start}-ow/2':'ih*{crop.start}-oh/2'"
+        return f"crop={size}:{place}", f"scale={WIDTH}:{HEIGHT}:{scale}"
+    # Enlarged first, because otherwise it would move in visible steps.
+    centre = f"({crop.start}+{crop.end - crop.start:.4f}*min(1,n/{max(1, frames - 1)}))"
+    return (
+        f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:{scale}",
+        f"crop={WIDTH}:{HEIGHT}:'iw*{centre}-ow/2':'ih*{centre}-oh/2':exact=1",
+    )
 
 
 def _facts(source: Path) -> tuple[str, float]:

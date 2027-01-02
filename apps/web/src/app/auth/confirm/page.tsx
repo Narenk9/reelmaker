@@ -14,9 +14,7 @@ export default async function Confirm({
       <h1 className="text-2xl font-semibold">reelmaker</h1>
       <form action={confirmLink}>
         <input type="hidden" name="token_hash" value={token_hash ?? ""} />
-        <button className="w-full rounded-lg bg-black p-3 font-medium text-white">
-          Sign in
-        </button>
+        <button className="btn-main w-full">Sign in</button>
       </form>
     </main>
   );

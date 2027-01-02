@@ -318,3 +318,17 @@ def test_impossible_reels_are_refused(change: dict[str, object]) -> None:
     EDL.model_validate(good)
     with pytest.raises(ValidationError):
         EDL.model_validate(good | change)
+
+
+@given(st.integers(80, 200), st.data())
+@settings(max_examples=15, deadline=None)
+def test_leaving_one_out_changes_only_its_place(count: int, data: st.DataObject) -> None:
+    trip = photos(count)
+    shown = [slot.media_id for slot in cut(trip).slots]
+    gone = data.draw(st.sampled_from(shown))
+    rest = [m for m in trip if m.media_id != gone]
+    again = simple_cut(rest, *song(), "song", keep=set(shown) - {gone})
+    now = {slot.media_id for slot in again.slots}
+    assert set(shown) - {gone} <= now, "the other pictures stay"
+    assert len(now) == len(set(shown)), "another picture fills the gap"
+    assert again.duration == cut(trip).duration

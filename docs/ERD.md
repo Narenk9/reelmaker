@@ -47,6 +47,7 @@ erDiagram
     text status "draft|ingesting|analyzing|notes_ready|cut_ready|exporting|done|failed|deleted"
     text error "why the last reel failed"
     text wanted_reel "only its job may change the status"
+    jsonb made_from "what the last whole reel was made from: song, files, parts"
     text music_mode "library|upload|platform_sync"
     jsonb brief
     uuid current_version_id FK

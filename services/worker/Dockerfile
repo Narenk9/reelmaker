@@ -10,6 +10,10 @@ WORKDIR /app
 FROM scratch AS model
 ADD --chmod=644 --checksum=sha256:8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331 https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt /beat_this-final0.ckpt
 
+# Finds faces (MIT, https://github.com/opencv/opencv_zoo). SP3 and SP4 tested this exact file.
+FROM scratch AS face-model
+ADD --chmod=644 --checksum=sha256:8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4 https://huggingface.co/opencv/face_detection_yunet/resolve/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/face_detection_yunet_2023mar.onnx /yunet-2023mar.onnx
+
 FROM base AS deps
 COPY --from=uv /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock .python-version ./
@@ -21,6 +25,7 @@ FROM deps AS check
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 RUN uv sync --locked --no-install-project
 COPY --from=model / /models/
+COPY --from=face-model / /models/
 COPY . .
 RUN uv sync --locked \
  && uv run ruff check . && uv run ruff format --check . \
@@ -30,11 +35,12 @@ FROM base AS runtime
 RUN useradd --create-home --uid 10001 worker
 COPY --from=deps /app/.venv ./.venv
 COPY --from=model / /models/
+COPY --from=face-model / /models/
 COPY reelmaker_worker ./reelmaker_worker
 ENV PATH="/app/.venv/bin:$PATH"
 USER worker
-# The worker user must be able to read the model.
-RUN test -r /models/beat_this-final0.ckpt
+# The worker user must be able to read the models.
+RUN test -r /models/beat_this-final0.ckpt && test -r /models/yunet-2023mar.onnx
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
 CMD ["uvicorn", "reelmaker_worker.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

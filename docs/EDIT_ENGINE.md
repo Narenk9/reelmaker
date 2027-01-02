@@ -56,7 +56,7 @@ class StoryPlan(BaseModel):
 10. **Audio:** music from the window; clip audio muted except `keep_clip_audio` (ducked under the music, crossfades at slot edges); loudness target −14 LUFS.
 
 ## 3. EDL (output), schema `edl@1`
-M1 implements the part its cut needs (`domain/edl.py`): `schema`, `duration`, `music`, and slots with `id`, `start`, `end`, `media_id`, `src_in` and `src_out`. The rest comes with the slices that decide it. Times sit on a 30 fps grid.
+M1 implements the part its cut needs (`domain/edl.py`): `schema`, `duration`, `music`, and slots with `id`, `start`, `end`, `media_id`, `src_in`, `src_out` and `crop` (its centre at the start and end of the slot, [ADR-0040](adr/0040-keep-faces-in-the-frame.md)). The rest comes with the slices that decide it. Times sit on a 30 fps grid.
 ```python
 class Slot(BaseModel):
     id: str                       # stable across versions when content is unchanged
@@ -90,8 +90,10 @@ All chat requests and gestures become a list of `EditOp`s, validated against the
 | `reorder_acts(order)` | new act order |
 | `insert_media(media_id, after_slot \| before_slot \| act \| after_act)` | add a moment (drag-to-insert) |
 | `remove_slot(slot)` | drop the slot; the act re-fills or shrinks |
-| `replace_slot(slot, media_id \| query)` | swap content; `query` resolved by SigLIP2 search |
-| `lengthen_slot(slot)` / `shorten_slot(slot)` | move the slot's end to the next or previous allowed beat; the act re-solves |
+| `replace_slot(slot, media_id, src_in)` | show another file, or another moment of the same video. In M1 ([ADR-0036](adr/0036-change-single-shots.md)). Chat can find the file with a `query`, resolved by SigLIP2 search |
+| `resize_slot(slot, end)` | move the cut after the slot to another hit; the next slots make room. In M1 |
+| `move_slot(slot, before)` | show the slot earlier or later. The cuts stay, and the pictures in between move on by one. In M1 |
+| `insert_slot(slot, media_id, src_in, before, out)` | put in another file. The reel grows up to 60 s, and those after it move on by one place. In a full reel the slot `out` makes room, and only those in between move. In M1 |
 | `swap_slots(a, b)` | exchange two slots |
 | `feature_person(person, weight)` / `reduce_person(person)` | adjust screen time ("less of me") |
 | `set_look(look)` | change the colour preset |
