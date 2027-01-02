@@ -9,8 +9,9 @@ import psycopg
 import pytest
 from psycopg.types.json import Jsonb
 
+from reelmaker_worker.engine.framing import Look
 from reelmaker_worker.jobs import runner
-from reelmaker_worker.jobs.handlers import reel
+from reelmaker_worker.jobs.handlers import look, reel
 from reelmaker_worker.media.tools import BadFile
 from tests.integration.conftest import OWNER, PROJECT, Db, MemoryStorage, as_user
 from tests.media.make import ffmpeg, photo, video
@@ -341,3 +342,34 @@ def test_a_trimmed_video_shows_only_that_part(db: Db, storage: MemoryStorage) ->
     shots = [slot for slot in edl["slots"] if slot["media_id"] == str(video)]
     assert shots
     assert all(slot["src_in"] >= 2.5 and slot["src_out"] <= 4 for slot in shots)
+
+
+def test_faces_stay_in_the_frame(
+    db: Db, storage: MemoryStorage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add(db, storage, photo(tmp_path / "wide.jpg", size=(1600, 900)))
+    db.execute("update media_items set width = 300, height = 400")
+    db.execute("update media_items set width = 1600, height = 900 where filename = 'wide.jpg'")
+    looked: list[int] = []
+
+    def find(_: Path, kind: str, width: int, height: int) -> list[Look]:
+        looked.append(width)
+        return [Look(0, [[0.15, 0.3, 0.1, 0.2]])] if width == 1600 else []
+
+    monkeypatch.setattr(look, "find_faces", find)
+    ask(db)
+    runner.drain(db, storage, "w1")
+    edl = one(db, "select edl from edit_versions")[0]
+    wide = str(one(db, "select id from media_items where filename = 'wide.jpg'")[0])
+    crops = {slot["media_id"]: slot["crop"] for slot in edl["slots"]}
+    assert crops.pop(wide) == {"start": 0.2, "end": 0.2}
+    assert set(map(str, crops.values())) == {"None"}
+    saved = one(db, "select local -> 'focus' from media_analyses a join media_items m"
+        " using (project_id, sha256) where m.filename = 'wide.jpg'")  # fmt: skip
+    assert saved == ([[0, 0.2]],)
+
+    before = len(looked)
+    db.execute("update audio_sources set user_cuts = %s", (Jsonb([11, 12.5]),))
+    ask(db)
+    runner.drain(db, storage, "w1")
+    assert len(looked) == before, "it looks at each file only once"

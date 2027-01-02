@@ -18,7 +18,9 @@ from reelmaker_worker.domain.edit_ops import EditOps
 from reelmaker_worker.domain.edl import EDL, FPS, Moment, Slot
 from reelmaker_worker.domain.music import MusicAnalysis, Window
 from reelmaker_worker.engine.edit import BadEdit, apply_edits
+from reelmaker_worker.engine.framing import place_crop
 from reelmaker_worker.engine.simple_cut import TooLittleMedia, simple_cut
+from reelmaker_worker.jobs.handlers.look import looks_at
 from reelmaker_worker.media.render import VERSION, add_song, join, render_segment
 from reelmaker_worker.media.tools import BadFile
 from reelmaker_worker.storage import Storage
@@ -40,6 +42,7 @@ def make_reel(payload: dict[str, Any], conn: Connection[Any], storage: Storage) 
     try:
         ops = payload.get("ops")
         edl = _edit(payload, conn) if ops else _cut(payload, conn)
+        edl = _frame(project_id, edl, conn, storage)
         version = _save(project_id, edl, ops, conn)
         ready = conn.execute(
             "select count(*) from renders where edit_version_id = %s and status = 'done'",
@@ -116,6 +119,33 @@ def _edit(payload: dict[str, Any], conn: Connection[Any]) -> EDL:
         {str(id): length for id, length in files},
         [hit["time_s"] for hit in hits],
         [hit["time_s"] for hit in hits if hit["kind"] == "downbeat"],
+    )
+
+
+def _frame(project_id: str, edl: EDL, conn: Connection[Any], storage: Storage) -> EDL:
+    """Keeps faces in sight. Looks for them in files where nobody has yet."""
+    used = list({slot.media_id for slot in edl.slots})
+    files = conn.execute(
+        "select id, width, height from media_items where project_id = %s and id = any(%s::uuid[])",
+        (project_id, used),
+    ).fetchall()
+    sizes = {str(id): (width, height) for id, width, height in files if width and height}
+    looks = looks_at(project_id, list(sizes), conn, storage)
+    return edl.model_copy(
+        update={
+            "slots": [
+                slot.model_copy(
+                    update={
+                        "crop": place_crop(
+                            looks[slot.media_id], *sizes[slot.media_id], slot.src_in, slot.src_out
+                        )
+                        if looks.get(slot.media_id)
+                        else None
+                    }
+                )
+                for slot in edl.slots
+            ]
+        }
     )
 
 
@@ -214,7 +244,8 @@ def _segments(
     for slot in slots:
         frames = round((slot.end - slot.start) * FPS)
         out = folder / f"{slot.id}.mp4"
-        spec = json.dumps([sha256, slot.src_in, frames, VERSION])
+        crop = [slot.crop.start, slot.crop.end] if slot.crop else []
+        spec = json.dumps([sha256, slot.src_in, frames, VERSION, *crop])
         name = hashlib.sha256(spec.encode()).hexdigest()
         cached = conn.execute(
             "update segment_cache set last_used_at = now() where project_id = %s and hash = %s"
@@ -227,7 +258,7 @@ def _segments(
             continue
         if not proxy.exists():
             storage.download(proxy_key, proxy)
-        render_segment(proxy, kind, slot.src_in, frames, out)
+        render_segment(proxy, kind, slot.src_in, frames, out, slot.crop)
         key = f"projects/{project_id}/segments/{name}.mp4"
         storage.upload(out, key, "video/mp4")
         conn.execute(

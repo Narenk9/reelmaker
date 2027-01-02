@@ -16,6 +16,7 @@ Retention runs as a scheduled job (`retention_sweep`) with an audit entry per de
 ## 2. AI data handling
 - **Gemini paid tier only.** The paid tier isn't used for training. Prompts are logged for a limited period for abuse monitoring *(verify the period)*.
 - Send **proxies/downscaled images only**. **Strip EXIF/GPS.** Send resolved place **names**, never coordinates.
+- **Finding faces for the framing happens locally** (YuNet, [ADR-0040](adr/0040-keep-faces-in-the-frame.md)). Only their positions are stored. Nobody is recognised.
 - **Identity matching happens locally** (SFace clustering). During media understanding the AI sees face crops labelled "Person A", "Person B". User-given names are used only from the story plan onwards ([ADR-0020](adr/0020-cluster-before-ai.md)). It is never asked to identify real people.
 - Files API uploads are deleted right after the call.
 

@@ -8,6 +8,8 @@ from typing import Any
 from psycopg import Connection
 from psycopg.errors import UniqueViolation
 
+from reelmaker_worker.engine.framing import WHOLE, visible
+from reelmaker_worker.jobs.handlers.look import look
 from reelmaker_worker.media.prepare import prepare
 from reelmaker_worker.media.tools import BadFile
 from reelmaker_worker.storage import Storage
@@ -53,6 +55,9 @@ def ingest(media_id: str, conn: Connection[Any], storage: Storage) -> None:
         thumb_key = f"projects/{project_id}/thumbs/{media_id}.jpg"
         storage.upload(made.proxy, proxy_key, "video/mp4" if made.kind == "video" else "image/jpeg")
         storage.upload(made.thumb, thumb_key, "image/jpeg")
+        if visible(made.width, made.height) <= WHOLE:
+            size = (made.width, made.height)
+            look(str(project_id), sha256, made.proxy, made.kind, *size, conn)
 
     conn.execute(
         """

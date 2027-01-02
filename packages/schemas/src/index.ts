@@ -31,6 +31,16 @@ export interface Act {
   title: string;
 }
 /**
+ * The centre of what is shown, as a share of the picture, at the start and end of a slot.
+ *
+ * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
+ * via the `definition` "Crop".
+ */
+export interface Crop {
+  end: number;
+  start: number;
+}
+/**
  * This interface was referenced by `ReelmakerSchemas`'s JSON-Schema
  * via the `definition` "EDL".
  */
@@ -59,6 +69,10 @@ export interface MusicRef {
  * via the `definition` "Slot".
  */
 export interface Slot {
+  /**
+   * Null for the middle
+   */
+  crop?: Crop | null;
   end: number;
   id: string;
   media_id: string;

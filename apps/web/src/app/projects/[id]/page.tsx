@@ -10,7 +10,7 @@ import { CHECK, FILES, REEL } from "@/lib/steps";
 import { StepByStep } from "@/components/steps";
 import { Uploader } from "@/components/uploader";
 import type { SongHits } from "@/lib/cuts";
-import { fileState, type Picture } from "@/lib/files";
+import { aimAt, fileState, type Picture } from "@/lib/files";
 import { UUID } from "@/lib/projects";
 import { leftOut } from "@/lib/reels";
 import type { ReelHits } from "@/lib/reels";
@@ -23,35 +23,41 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
-  const [project, media, order, audio, section, hits] = await Promise.all([
-    supabase
-      .from("projects")
-      .select(
-        "title, status, error, progress, import, version:current_version_id",
-      )
-      .eq("id", id)
-      .neq("status", "deleted")
-      .maybeSingle(),
-    supabase
-      .from("media_items")
-      .select(
-        "id, filename, status, error, source, kind, seconds:duration_s, left_out, created_at, place, trim_from, trim_to",
-      )
-      .eq("project_id", id),
-    supabase.rpc("file_order", { project: id }),
-    supabase
-      .from("audio_sources")
-      .select(
-        "key:audio_key, title:platform_song_title, status, error, start:window_start_s, end:window_end_s, preview:preview_key, cuts:user_cuts",
-      )
-      .eq("project_id", id)
-      .maybeSingle(),
-    supabase.rpc("song_section", { project: id }),
-    supabase.rpc("song_hits", { project: id }),
-  ]);
+  const [project, media, looks, order, audio, section, hits] =
+    await Promise.all([
+      supabase
+        .from("projects")
+        .select(
+          "title, status, error, progress, import, version:current_version_id",
+        )
+        .eq("id", id)
+        .neq("status", "deleted")
+        .maybeSingle(),
+      supabase
+        .from("media_items")
+        .select(
+          "id, filename, status, error, source, kind, seconds:duration_s, left_out, created_at, place, trim_from, trim_to, sha256, width, height",
+        )
+        .eq("project_id", id),
+      supabase
+        .from("media_analyses")
+        .select("sha256, focus:local->focus")
+        .eq("project_id", id),
+      supabase.rpc("file_order", { project: id }),
+      supabase
+        .from("audio_sources")
+        .select(
+          "key:audio_key, title:platform_song_title, status, error, start:window_start_s, end:window_end_s, preview:preview_key, cuts:user_cuts",
+        )
+        .eq("project_id", id)
+        .maybeSingle(),
+      supabase.rpc("song_section", { project: id }),
+      supabase.rpc("song_hits", { project: id }),
+    ]);
   const error =
     project.error ??
     media.error ??
+    looks.error ??
     order.error ??
     audio.error ??
     section.error ??
@@ -97,6 +103,12 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
       (slot) => slot.media_id,
     ),
   );
+  const focus = new Map(
+    looks.data!.map((one) => [
+      one.sha256,
+      one.focus as [number, number][] | null,
+    ]),
+  );
   const pictures: Picture[] = files
     .filter((file) => file.status === "ingested")
     .map(({ id, filename, kind, seconds, left_out, created_at, ...file }) => ({
@@ -104,6 +116,7 @@ export default async function Project({ params }: PageProps<"/projects/[id]">) {
       name: filename,
       seconds: kind === "video" ? Number(seconds) : null,
       leftOut: left_out,
+      aim: aimAt(focus.get(file.sha256) ?? null, file.width, file.height),
       part:
         file.trim_from === null
           ? null

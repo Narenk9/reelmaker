@@ -6,6 +6,44 @@ export type Row = { id: string; name: string; state: string };
 /** In seconds. */
 export type Part = { from: number; to: number };
 
+/** At each time in a video, how far the frame is from the left or the top, in percent. */
+export type Aim = { side: "left" | "top"; at: [number, number][] };
+
+/** Around the faces, as place_crop() in the worker does. */
+export function aimAt(
+  focus: [number, number][] | null,
+  width: number | null,
+  height: number | null,
+): Aim | undefined {
+  if (!focus?.length || !width || !height) return;
+  const ratio = width / height / (9 / 16);
+  const shown = Math.min(ratio, 1 / ratio);
+  if (shown > 0.99) return;
+  return {
+    side: ratio > 1 ? "left" : "top",
+    at: focus.map(([time, centre]) => [
+      time,
+      Math.round(((centre - shown / 2) / (1 - shown)) * 100),
+    ]),
+  };
+}
+
+/** For `object-position`. Of a video, in the part that a shot shows. */
+export function aimed(
+  aim: Aim | undefined,
+  from = 0,
+  to = 0,
+): string | undefined {
+  const near = aim?.at.filter(
+    ([time]) => to <= from || (time >= from - 0.25 && time <= to + 0.25),
+  );
+  if (!near?.length) return;
+  const mean = Math.round(
+    near.reduce((sum, [, percent]) => sum + percent, 0) / near.length,
+  );
+  return aim!.side === "left" ? `${mean}% 50%` : `50% ${mean}%`;
+}
+
 /** A photo or video that is ready. */
 export type Picture = {
   id: string;
@@ -15,6 +53,8 @@ export type Picture = {
   leftOut: boolean;
   /** The part of a video that the user chose. */
   part?: Part | null;
+  /** Where the reel looks at it. Without it, at the middle. */
+  aim?: Aim;
   /** Whether it came after the last reel. */
   isNew?: boolean;
 };

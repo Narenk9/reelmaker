@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import {
+  aimAt,
+  aimed,
   movedBefore,
   moveFile,
   movePart,
@@ -47,4 +49,15 @@ test("the part of a video stays in the video, and at least a second long", () =>
 test("all of a video is no part", () => {
   expect(partOrAll({ from: 0, to: 8 }, 8.01)).toBeNull();
   expect(partOrAll({ from: 0, to: 7 }, 8)).toEqual({ from: 0, to: 7 });
+});
+
+test("previews show the part of a picture that the reel shows", () => {
+  const wide = aimAt([[0, 0.158], [3, 0.5], [3.5, 0.842]], 1920, 1080); // prettier-ignore
+  expect(aimed(wide, 0, 2)).toBe("0% 50%");
+  expect(aimed(wide, 3, 3.1)).toBe("50% 50%");
+  expect(aimed(wide, 3, 4)).toBe("75% 50%");
+  expect(aimed(wide, 8, 9)).toBeUndefined();
+  expect(aimed(aimAt([[0, 0.5]], 1000, 3000))).toBe("50% 50%");
+  expect(aimAt([[0, 0.2]], 1080, 1920)).toBeUndefined();
+  expect(aimAt(null, 1920, 1080)).toBeUndefined();
 });

@@ -8,6 +8,7 @@ dependencies = [
   "boto3",
   "fastapi",
   "numpy",
+  "opencv-python-headless<5",
   "pillow-heif",
   "pillow>=12",
   "psycopg[binary]>=3.3",

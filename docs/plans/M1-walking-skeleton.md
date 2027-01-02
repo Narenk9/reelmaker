@@ -153,6 +153,12 @@ SP4 (render settings), SP5 (host) and SP6 (upload). Slices 1, 2, 4 and 7 can sta
 - [x] Implement as in [ADR-0039](../adr/0039-trim-videos-first.md)
 - [ ] The owner tries it on the real trip
 
+### 9l. Faces stay in the frame
+**Files:** `reelmaker_worker/engine/framing.py`, `analysis/faces.py`, `jobs/handlers/look.py`, `media/render.py`, `apps/web/src/lib/files.ts`
+- [x] Tests: a face at the side is whole; of two who don't fit the larger one is; the frame follows someone who walks through, never leaves the picture, and stands still otherwise; each file is looked at once
+- [x] Implement as in [ADR-0040](../adr/0040-keep-faces-in-the-frame.md)
+- [ ] The owner tries it on the real trip
+
 ### 10. Retention and deletion
 **Files:** `reelmaker_worker/jobs/handlers/retention.py`, `tests/integration/test_retention.py`, `apps/web/src/app/settings/`, `apps/web/src/app/privacy/`
 **Produces:** `retention_sweep(now: datetime) -> list[DeletedProject]`

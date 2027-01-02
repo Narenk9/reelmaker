@@ -36,7 +36,7 @@ import { useSteps } from "@/components/steps";
 import { useLeaveWarning } from "@/components/use-leave-warning";
 import { clock } from "@/lib/songs";
 import { insideGrid, useHold } from "@/components/dragging";
-import type { Picture } from "@/lib/files";
+import { aimed, type Picture } from "@/lib/files";
 import { type ReelHits, reelProblem } from "@/lib/reels";
 import {
   applyOp,
@@ -358,6 +358,13 @@ export function ShotEditor({
                     {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
                     <img
                       src={picture(one.media_id, "small")}
+                      style={{
+                        objectPosition: aimed(
+                          byId.get(one.media_id)?.aim,
+                          one.src_in,
+                          one.src_out,
+                        ),
+                      }}
                       alt=""
                       loading="lazy"
                       decoding="async"
@@ -522,6 +529,13 @@ export function ShotEditor({
                       {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
                       <img
                         src={picture(one.media_id, "small")}
+                        style={{
+                          objectPosition: aimed(
+                            byId.get(one.media_id)?.aim,
+                            one.src_in,
+                            one.src_out,
+                          ),
+                        }}
                         alt=""
                         loading="lazy"
                         className="size-full object-cover"
@@ -611,6 +625,7 @@ function Unused({ file, onLook }: { file: Picture; onLook: () => void }) {
         {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
         <img
           src={picture(file.id, "small")}
+          style={{ objectPosition: aimed(file.aim) }}
           alt=""
           loading="lazy"
           decoding="async"
@@ -737,6 +752,7 @@ function OneShot({
                   {/* eslint-disable-next-line @next/next/no-img-element -- It is small already, and private. */}
                   <img
                     src={picture(one.id, "small")}
+                    style={{ objectPosition: aimed(one.aim) }}
                     alt=""
                     loading="lazy"
                     className="size-full object-cover"
@@ -761,6 +777,7 @@ function OneShot({
               // eslint-disable-next-line @next/next/no-img-element -- As above.
               <img
                 src={picture(file.id, "large")}
+                style={{ objectPosition: aimed(file.aim) }}
                 alt={file.name}
                 className="size-full object-cover"
               />
@@ -771,6 +788,7 @@ function OneShot({
                 name={file.name}
                 from={shot.src_in}
                 to={shot.src_out}
+                aim={aimed(file.aim, shot.src_in, shot.src_out)}
               />
             )}
           </div>
@@ -900,11 +918,13 @@ function Loop({
   name,
   from,
   to,
+  aim,
 }: {
   id: string;
   name: string;
   from: number;
   to: number;
+  aim?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -924,6 +944,7 @@ function Loop({
       ref={video}
       src={picture(id, "large")}
       poster={picture(id, "small")}
+      style={{ objectPosition: aim }}
       aria-label={name}
       autoPlay
       muted

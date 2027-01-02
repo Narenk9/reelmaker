@@ -51,6 +51,30 @@
       "title": "Act",
       "type": "object"
     },
+    "Crop": {
+      "additionalProperties": false,
+      "description": "The centre of what is shown, as a share of the picture, at the start and end of a slot.",
+      "properties": {
+        "end": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "End",
+          "type": "number"
+        },
+        "start": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Start",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Crop",
+      "type": "object"
+    },
     "EDL": {
       "additionalProperties": false,
       "properties": {
@@ -307,6 +331,18 @@
     "Slot": {
       "additionalProperties": false,
       "properties": {
+        "crop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Crop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null for the middle"
+        },
         "end": {
           "title": "End",
           "type": "number"
